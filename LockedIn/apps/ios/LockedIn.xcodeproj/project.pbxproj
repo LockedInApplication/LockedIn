@@ -15,6 +15,7 @@
 		A10000000000000000000006 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* InboxView.swift */; };
 		A10000000000000000000007 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* ChatView.swift */; };
 		A10000000000000000000008 /* PlansView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* PlansView.swift */; };
+		A10000000000000000000009 /* MemoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* MemoriesView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +27,7 @@
 		A20000000000000000000006 /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		A20000000000000000000007 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		A20000000000000000000008 /* PlansView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlansView.swift; sourceTree = "<group>"; };
+		A20000000000000000000009 /* MemoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoriesView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +60,7 @@
 				A20000000000000000000006 /* InboxView.swift */,
 				A20000000000000000000007 /* ChatView.swift */,
 				A20000000000000000000008 /* PlansView.swift */,
+				A20000000000000000000009 /* MemoriesView.swift */,
 			);
 			path = LockedIn;
 			sourceTree = "<group>";
@@ -144,6 +147,7 @@
 				A10000000000000000000006 /* InboxView.swift in Sources */,
 				A10000000000000000000007 /* ChatView.swift in Sources */,
 				A10000000000000000000008 /* PlansView.swift in Sources */,
+				A10000000000000000000009 /* MemoriesView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,7 +185,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = LockedIn;
@@ -200,7 +204,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = LockedIn;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

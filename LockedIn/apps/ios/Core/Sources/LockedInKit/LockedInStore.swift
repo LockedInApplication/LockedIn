@@ -7,6 +7,7 @@ import Observation
     public private(set) var plans: [TogetherPlan]?
     public private(set) var completingPlanID: UUID?
     public private(set) var planIssue: PlanIssue?
+    public private(set) var memories: TogetherMemoriesStore?
     public private(set) var inbox: InboxStore?
     public private(set) var error: LockedInError?
     public private(set) var notice: String?
@@ -92,10 +93,17 @@ import Observation
                 inbox = InboxStore(service: messaging, ownerID: ownerID, onContactBlocked: { [weak self] in
                     guard let self, self.connection?.id == next.id else { return }
                     // Blocking is account-wide: a separate chat can represent
-                    // the same contact. Only a new overview can restore Plans.
-                    self.hidePlans()
+                    // the same contact. Only a new check can restore Together content.
+                    self.hidePrivateTogetherContent()
                 }) { [weak self] failure in
                     guard let self, self.connection?.id == next.id else { return }
+                    await self.handle(failure)
+                }
+            }
+            if let gallery = service as? any TogetherMemoryService {
+                let sessionID = next.id
+                memories = .init(service: gallery, ownerID: ownerID) { [weak self] failure in
+                    guard let self, self.connection?.id == sessionID else { return }
                     await self.handle(failure)
                 }
             }
@@ -124,7 +132,7 @@ import Observation
         } catch {
             guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
             notes = nil
-            plans = nil
+            hidePrivateTogetherContent()
             await handle(error)
             return false
         }
@@ -148,6 +156,38 @@ import Observation
         plansEpoch = UUID()
         plans = nil
         planIssue = nil
+    }
+
+    public func hidePrivateTogetherContent() {
+        hidePlans()
+        memories?.hidePrivateContent()
+    }
+
+    public func refreshPlanDetail(_ planID: UUID, in relationshipID: UUID) async {
+        guard await refresh(), overview?.relationship?.id == relationshipID,
+              plans?.contains(where: { $0.id == planID && $0.status == .done }) == true else { return }
+        await memories?.load(in: relationshipID)
+    }
+
+    public func canSavePlanMemory(_ planID: UUID, in relationshipID: UUID, accessID: UUID) -> Bool {
+        !isBusy && memories?.canShare(in: relationshipID, accessID: accessID) == true &&
+            plans?.contains(where: { $0.id == planID && $0.status == .done }) == true
+    }
+
+    public func savePlanMemory(_ photo: PreparedMemoryPhoto, planID: UUID, uploadID: UUID,
+                               in relationshipID: UUID, accessID: UUID) async throws -> UUID {
+        guard !isBusy, let memories, memories.canShare(in: relationshipID, accessID: accessID) else {
+            throw LockedInError.spaceUnavailable
+        }
+        guard let plan = plans?.first(where: { $0.id == planID }), plan.status == .done else {
+            throw LockedInError.planChanged
+        }
+        do {
+            return try await memories.share(photo, from: plan, uploadID: uploadID, in: relationshipID, accessID: accessID)
+        } catch LockedInError.planChanged {
+            if memories.accessID(in: relationshipID) == accessID, !Task.isCancelled { await refresh() }
+            throw LockedInError.planChanged
+        }
     }
 
     public func completePlan(_ id: UUID, version: Int, in relationshipID: UUID) async {
@@ -204,6 +244,7 @@ import Observation
         if failure == .spaceUnavailable {
             plans = nil
             planAttempt = nil
+            memories?.hidePrivateContent()
         } else if failure == .planChanged || failure == .planNotReady {
             planAttempt = nil
             do {
@@ -319,6 +360,7 @@ import Observation
             notes = nil
             planAttempt = nil
             planIssue = nil
+            memories?.hidePrivateContent()
         }
         // Keep the plan payload only in the snapshot we can clear when covered.
         overview = summary.withoutPlans
@@ -352,6 +394,9 @@ import Observation
             let fetched = try await connection.service.notes(relationshipID: pair.id, ownerID: connection.ownerID)
             guard self.connection?.id == connection.id else { return }
             notes = fetched
+            // Notes and Memories use the same active-pair and block checks.
+            // A check begun before covering the app may not restore photo access.
+            if self.plansEpoch == plansEpoch, !Task.isCancelled { memories?.allowAccess(in: pair.id) }
         } catch {
             guard self.connection?.id == connection.id else { return }
             notes = nil
@@ -368,7 +413,7 @@ import Observation
         case .spaceUnavailable:
             // Contact restrictions can deny notes without ending the relationship.
             // Only an unavailable overview invalidates the checked relationship.
-            hidePlans()
+            hidePrivateTogetherContent()
             if !notesOnly, let member = overview?.user {
                 applyOverview(.init(user: member, relationship: nil), plansEpoch: plansEpoch)
             }
@@ -396,7 +441,8 @@ import Observation
         isSample = false
         cancelInvite()
         clearDraft()
-        hidePlans()
+        hidePrivateTogetherContent()
+        memories = nil
         planAttempt = nil
         if signOutRemotely { await previous?.service.close() }
         else { await previous?.service.discardSession() }

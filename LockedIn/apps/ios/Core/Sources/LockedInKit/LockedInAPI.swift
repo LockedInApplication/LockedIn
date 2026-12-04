@@ -2,7 +2,7 @@ import Foundation
 
 public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanService {
     typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
-    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn, roadmapPlan }
+    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn, roadmapPlan, memoryUpload }
 
     private static let openingTimeout: TimeInterval = 90
     private static let requestTimeout: TimeInterval = 15
@@ -110,19 +110,20 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanSe
 
     func request(_ path: String, method: String = "GET", body: Data? = nil, ownerID: String? = nil,
                  ownerHeader: String = "X-Together-Owner", signingIn: Bool = false,
-                 purpose: RequestPurpose = .standard) async throws -> Data {
+                 purpose: RequestPurpose = .standard, accept: String = "application/json",
+                 contentType: String = "application/json") async throws -> Data {
         guard path.hasPrefix("/api/"), let url = URL(string: path, relativeTo: origin)?.absoluteURL,
               url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port else { throw LockedInError.invalidOrigin }
         // The first request can have to wait for the web service and API to wake.
         let isOpening = signingIn || path == "/api/journey/overview"
-        let timeout = isOpening ? Self.openingTimeout : Self.requestTimeout
+        let timeout = isOpening ? Self.openingTimeout : purpose == .memoryUpload ? 40 : Self.requestTimeout
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.mainDocumentURL = origin
         request.httpMethod = method
         request.httpBody = body
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if body != nil { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         if method != "GET" { request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin") }
         if let ownerID { request.setValue(ownerID, forHTTPHeaderField: ownerHeader) }
 
@@ -154,6 +155,17 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanSe
             case "You can mark this plan done once its scheduled day starts.":
                 throw LockedInError.planNotReady
             default: break
+            }
+        }
+        if purpose == .memoryUpload {
+            if status == 400 || status == 413 { throw LockedInError.invalidMemoryPhoto }
+            if status == 409 {
+                switch problem?.error {
+                case "This plan isn’t marked done. Return to Plans to check its status.": throw LockedInError.planChanged
+                case "This space can hold 24 photos. Remove a photo you added before adding another.": throw LockedInError.memoryShelfFull
+                case "This photo is already saved. Open it from Memories.": throw LockedInError.memoryChanged
+                default: break
+                }
             }
         }
         switch status {

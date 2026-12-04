@@ -1,31 +1,43 @@
 import LockedInKit
 import SwiftUI
 
+enum TogetherRoute: Hashable {
+    case plans(UUID)
+    case plan(relationshipID: UUID, planID: UUID)
+    case memories(UUID)
+    case memory(relationshipID: UUID, photoID: UUID)
+}
+
 struct TogetherView: View {
     @Bindable var store: LockedInStore
     let onInbox: () -> Void
     let onMessage: (InboxThread) -> Void
-    @State private var planPath: [TogetherPlanRoute] = []
+    @State private var path: [TogetherRoute] = []
 
-    private var planSpace: UUID? {
+    private var spaceID: UUID? {
         guard let pair = store.overview?.relationship, pair.isMutuallyLockedIn else { return nil }
         return pair.id
     }
 
     var body: some View {
-        NavigationStack(path: $planPath) {
+        NavigationStack(path: $path) {
             home
                 .navigationTitle("Together")
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: TogetherPlanRoute.self) { route in
+                .navigationDestination(for: TogetherRoute.self) { route in
                     switch route {
-                    case .list(let id): PlansView(store: store, relationshipID: id)
-                    case .detail(let relationshipID, let planID):
-                        PlanDetailView(store: store, relationshipID: relationshipID, planID: planID)
+                    case .plans(let id): PlansView(store: store, relationshipID: id)
+                    case .plan(let relationshipID, let planID):
+                        PlanDetailView(store: store, relationshipID: relationshipID, planID: planID) { photoID in
+                            path.append(.memory(relationshipID: relationshipID, photoID: photoID))
+                        }
+                    case .memories(let id): MemoriesView(store: store, relationshipID: id)
+                    case .memory(let relationshipID, let photoID):
+                        MemoryDetailView(store: store, relationshipID: relationshipID, photoID: photoID)
                     }
                 }
         }
-        .onChange(of: planSpace) { _, _ in planPath.removeAll() }
+        .onChange(of: spaceID) { _, _ in path.removeAll() }
     }
 
     private var home: some View {
@@ -186,7 +198,7 @@ struct TogetherView: View {
     }
 
     private func nextUp(_ plan: TogetherPlan, relationshipID: UUID) -> some View {
-        NavigationLink(value: TogetherPlanRoute.detail(relationshipID: relationshipID, planID: plan.id)) {
+        NavigationLink(value: TogetherRoute.plan(relationshipID: relationshipID, planID: plan.id)) {
             HStack(spacing: 14) {
                 Image(systemName: "calendar").font(.title3).foregroundStyle(LockedInTheme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
@@ -209,12 +221,15 @@ struct TogetherView: View {
             if !store.isSample {
                 destination("Talk", subtitle: "Topics, check-ins, and Atlas", icon: "bubble.left.and.bubble.right", view: "talk")
             }
-            NavigationLink(value: TogetherPlanRoute.list(relationshipID)) {
+            NavigationLink(value: TogetherRoute.plans(relationshipID)) {
                 destinationRow("Plans", subtitle: "Things you’ve agreed to do", icon: "calendar", indicator: "chevron.right")
             }
             .buttonStyle(.plain)
+            NavigationLink(value: TogetherRoute.memories(relationshipID)) {
+                destinationRow("Memories", subtitle: "Photos you’ve shared", icon: "photo.on.rectangle", indicator: "chevron.right")
+            }
+            .buttonStyle(.plain)
             if !store.isSample {
-                destination("Memories", subtitle: "Photos, envelopes, and stories", icon: "photo.on.rectangle", view: "memories")
                 destination("Our Week Together", subtitle: "A private look back", icon: "calendar.badge.clock", view: "our-week")
             }
         }

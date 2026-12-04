@@ -9,6 +9,7 @@
 3. Choose **Try a sample space** to open Together as Avery and Sam. Try a note, then tap **Message Sam** or open **Inbox → Sam** and send a sample reply. Use **Profile → Exit sample space** to reset it. Nothing in this flow leaves the device.
 4. Choose **Try a sample invite** on the sign-in screen to practice from the beginning. Invite Sam, simulate Sam accepting, open Sam in Inbox, and ask to lock in. Together stays closed until you also simulate Sam choosing Lock In.
 5. In **Try a sample space**, tap **Next up** or **Together → Plans**. Open **Coffee and a walk**, tap **Mark complete**, and check **Past plans**. The sample resets when you exit it and never changes a real plan.
+6. Open **Together → Memories** and tap **By the lake**. Then open the completed sample plan, tap **Save a memory**, pick a photo, and tap **Share photo**. Photos picked in sample mode are never uploaded.
 
 Logging in instead uses the existing public LockedIn site and needs a verified account. A first request may have to wait for the hosted API to wake. Use a controlled test account when verifying live behavior. The first build keeps sessions in memory; quitting the process requires logging in again. It does not transfer a session to Safari, so web links may ask you to log in there separately. A device install needs a development signing team; the bundle ID here is for development and is not registered for distribution by this work.
 
@@ -31,8 +32,15 @@ The Swift tests use synthetic inputs, not LockedIn accounts or a production serv
 - Inbox and text chat for existing Discover, direct-invite, and Together conversations, with earlier message history, reporting and contact blocking. Open the same thread from Together’s Message button.
 - Outgoing private invitations from Inbox or the empty Together screen, with a native share link. Accept the invitation on the web, then use the same chat on both platforms. The direct chat supports requesting, withdrawing, accepting or passing on Lock In.
 - Together’s next upcoming agreed plan, native Plans list and details, and **Mark complete**. The web and iPhone use the same plans and completion window; changes are checked against the server before displaying completion.
+- Together’s Memories gallery and photo detail, plus **Save a memory** from a completed plan. Sharing uses the same private photo on the iPhone and web. If one partner already saved a photo for that plan, **Open memory** opens it.
 - To add context to a report, tap the ellipsis next to a received message and choose **Other**. **Cancel** discards the explanation without submitting; **Send report** submits it with the selected message.
-- Discover browsing and Discover-origin Lock In, invitation management and accepting email invites, sign-up, recovery, settings, plan creation and editing, and Together’s Talk, Memories, and Our Week Together remain on the web.
+- Discover browsing and Discover-origin Lock In, invitation management and accepting email invites, sign-up, recovery, settings, plan creation and editing, and Together’s Talk, envelopes, written/voice photo details, and Our Week Together remain on the web.
+
+## Test Memories across iPhone and web
+
+1. Use a locked-in pair of test accounts with a completed plan. Share a synthetic photo on the web and open it in **Together → Memories** on iPhone.
+2. On iPhone, open **Together → Plans → Past plans** and select a completed plan that has no photo. Tap **Save a memory**, pick a test photo, and review the preview. **Cancel** should leave the plan unchanged.
+3. Pick the photo again and tap **Share photo**. Check that the photo opens natively, that Back returns to the plan with **Open memory**, and that it appears in the other account’s web Memories after refresh. Both should open the same photo if they try to share from the same plan.
 
 ## Test native Plans across iPhone and web
 

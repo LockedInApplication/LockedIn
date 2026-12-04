@@ -71,7 +71,7 @@ public struct TogetherPlan: Identifiable, Decodable, Equatable, Sendable {
                   resolvedBy: try fields.decodeIfPresent(String.self, forKey: .resolvedBy))
     }
 
-    private static func parseCalendarDay(_ day: String) -> Date? {
+    static func parseCalendarDay(_ day: String) -> Date? {
         let utc = TimeZone(secondsFromGMT: 0)!
         guard day.utf8.count == 10, let date = try? Date.ISO8601FormatStyle().parse(day + "T00:00:00Z"),
               TogetherPlanOrdering.dayKey(date, timeZone: utc) == day else { return nil }

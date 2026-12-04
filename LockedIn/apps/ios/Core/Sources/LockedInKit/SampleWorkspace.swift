@@ -1,6 +1,41 @@
+import CoreGraphics
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
-actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, DirectLockInService, TogetherPlanService {
+// A small, synthetic image for the offline gallery, not a member upload.
+private func sampleLandscape() -> Data? {
+    let width = 640, height = 400
+    guard let canvas = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+    func paint(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) {
+        canvas.setFillColor(red: red, green: green, blue: blue, alpha: 1)
+    }
+    paint(0.95, 0.77, 0.67)
+    canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    paint(1, 0.92, 0.74)
+    canvas.fillEllipse(in: CGRect(x: 440, y: 252, width: 91, height: 91))
+    paint(0.52, 0.40, 0.47)
+    canvas.move(to: CGPoint(x: 0, y: 140))
+    for (x, y) in [(0, 224), (110, 268), (210, 209), (331, 298), (456, 211), (551, 271), (640, 224), (640, 140)] {
+        canvas.addLine(to: CGPoint(x: x, y: y))
+    }
+    canvas.closePath()
+    canvas.fillPath()
+    paint(0.30, 0.47, 0.47)
+    canvas.fill(CGRect(x: 0, y: 0, width: width, height: 177))
+    paint(0.70, 0.72, 0.64)
+    for (x, y, length) in [(64, 117, 105), (190, 49, 142), (308, 86, 148), (442, 139, 90), (507, 30, 88)] {
+        canvas.fill(CGRect(x: x, y: y, width: length, height: 3))
+    }
+    let output = NSMutableData()
+    guard let image = canvas.makeImage(),
+          let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(destination, image, nil)
+    return CGImageDestinationFinalize(destination) ? output as Data : nil
+}
+
+actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, DirectLockInService, TogetherPlanService, TogetherMemoryService {
     private enum Stage: Equatable {
         case uninvited, invited, chatting(DirectLockInState), together
     }
@@ -16,6 +51,8 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
     private var receipts: [UUID: ChatMessage] = [:]
     private var planReceipts: [UUID: (id: UUID, version: Int)] = [:]
     private var plans: [TogetherPlan]
+    private var memoryPhotos: [TogetherMemory] = []
+    private var memoryImages: [UUID: Data] = [:]
     private var transcript: [ChatMessage] = [
         .init(id: UUID(), sequence: "1", author: .partner, text: "Still up for a walk this weekend?", createdAt: "2026-12-04T16:05:00Z"),
     ]
@@ -33,6 +70,11 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
                   note: nil, day: nil, completionOpensAt: nil, status: .accepted, version: 2,
                   yours: true, proposerName: "Avery", resolvedBy: nil),
         ]
+        if !startWithInvite, let image = sampleLandscape() {
+            let id = UUID()
+            memoryImages[id] = image
+            memoryPhotos = [.init(id: id, title: "By the lake", sourcePlanID: nil, calendarDate: nil, yours: false)]
+        }
     }
 
     private var hasChat: Bool {
@@ -67,6 +109,37 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
         plans[index] = .init(id: id, title: plan.title, note: plan.note, day: plan.day, completionOpensAt: plan.completionOpensAt,
                              status: .done, version: version + 1, yours: plan.yours, proposerName: plan.proposerName, resolvedBy: "You")
         planReceipts[requestID] = (id, version)
+    }
+
+    func fetchMemories(relationshipID: UUID, ownerID: String) async throws -> [TogetherMemory] {
+        try checkMemories(relationshipID, ownerID: ownerID)
+        return memoryPhotos
+    }
+
+    func readMemoryPhoto(_ id: UUID, size: MemoryPhotoSize, relationshipID: UUID, ownerID: String) async throws -> Data {
+        try checkMemories(relationshipID, ownerID: ownerID)
+        guard let data = memoryImages[id] else { throw LockedInError.spaceUnavailable }
+        return data
+    }
+
+    func sharePlanPhoto(_ photo: PreparedMemoryPhoto, planID: UUID, title: String, uploadID: UUID,
+                        relationshipID: UUID, ownerID: String) async throws -> MemoryReceipt {
+        try checkMemories(relationshipID, ownerID: ownerID)
+        if let existing = memoryPhotos.first(where: { $0.sourcePlanID == planID }) {
+            return .init(id: existing.id, existing: true)
+        }
+        guard let plan = plans.first(where: { $0.id == planID }), plan.status == .done else {
+            throw LockedInError.planChanged
+        }
+        guard memoryImages[uploadID] == nil else { throw LockedInError.memoryChanged }
+        memoryImages[uploadID] = photo.jpeg
+        memoryPhotos.insert(.init(id: uploadID, title: title, sourcePlanID: planID, calendarDate: plan.calendarDate, yours: true), at: 0)
+        return .init(id: uploadID, existing: nil)
+    }
+
+    private func checkMemories(_ relationshipID: UUID, ownerID: String) throws {
+        guard ownerID == owner else { throw LockedInError.accountChanged }
+        guard relationshipID == pair, stage == .together, !blocked else { throw LockedInError.spaceUnavailable }
     }
 
     func createDirectInvite(email: String, ownerID: String) async throws -> DirectInviteReceipt {

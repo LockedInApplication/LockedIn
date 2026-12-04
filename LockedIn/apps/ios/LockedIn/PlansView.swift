@@ -1,11 +1,6 @@
 import LockedInKit
 import SwiftUI
 
-enum TogetherPlanRoute: Hashable {
-    case list(UUID)
-    case detail(relationshipID: UUID, planID: UUID)
-}
-
 struct PlansView: View {
     let store: LockedInStore
     let relationshipID: UUID
@@ -58,7 +53,7 @@ struct PlansView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
                 ForEach(plans) { plan in
-                    NavigationLink(value: TogetherPlanRoute.detail(relationshipID: relationshipID, planID: plan.id)) {
+                    NavigationLink(value: TogetherRoute.plan(relationshipID: relationshipID, planID: plan.id)) {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(verbatim: plan.title).font(.headline)
@@ -84,6 +79,7 @@ struct PlanDetailView: View {
     let store: LockedInStore
     let relationshipID: UUID
     let planID: UUID
+    let onOpenMemory: (UUID) -> Void
 
     private var plan: TogetherPlan? {
         guard store.hasPlansSpace(relationshipID) else { return nil }
@@ -113,6 +109,7 @@ struct PlanDetailView: View {
                     Text(plan.resolvedBy.map { $0 == "You" ? "Marked complete by you." : "Marked complete by \($0)." }
                          ?? "This plan is complete.")
                         .foregroundStyle(LockedInTheme.muted)
+                    PlanMemorySection(store: store, relationshipID: relationshipID, plan: plan, onOpen: onOpenMemory)
                 } else if plan.status == .pending {
                     Text("You can mark it complete once you’ve both agreed. Replying to suggestions is on the web for now.")
                         .foregroundStyle(LockedInTheme.muted)
@@ -128,7 +125,7 @@ struct PlanDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .task(id: planID) { if store.hasPlansSpace(relationshipID), !store.isSample { await store.refresh() } }
-        .refreshable { await store.refresh() }
+        .refreshable { await store.refreshPlanDetail(planID, in: relationshipID) }
     }
 
     private var unavailableCopy: String {

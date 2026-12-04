@@ -43,7 +43,7 @@ struct WorkspaceRoot: View {
             if next != .active {
                 needsRecheck = true
                 store.cancelInvite()
-                store.hidePlans()
+                store.hidePrivateTogetherContent()
                 store.inbox?.hidePrivateContent()
             }
         }
@@ -376,6 +376,9 @@ extension LockedInError {
         case .inviteUnavailable: "A new invitation can’t be sent right now."
         case .lockInChanged: "This Lock In request changed. Refresh the chat before trying again."
         case .planChanged: "This plan changed. Check the latest details before trying again."
+        case .invalidMemoryPhoto: "Couldn’t prepare that photo. Try a different still image."
+        case .memoryShelfFull: "This space can hold 24 photos. You can manage your photos on the web."
+        case .memoryChanged: "This photo was already saved. Check Memories."
         case .planNotReady: "You can mark this complete when its scheduled day starts."
         case .tooManyRequests: "Give it a moment, then try again."
         case .connection: "Couldn’t reach LockedIn. Check your connection and try again."

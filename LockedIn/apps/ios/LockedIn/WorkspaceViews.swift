@@ -33,6 +33,7 @@ struct WorkspaceRoot: View {
         .onChange(of: phase) { _, next in
             if next != .active, store.overview != nil {
                 needsRecheck = true
+                store.cancelInvite()
                 store.inbox?.hidePrivateContent()
             }
         }
@@ -120,6 +121,14 @@ private struct SignInView: View {
                 Text("Look around with sample data. No account needed.")
                     .font(.footnote)
                     .foregroundStyle(LockedInTheme.muted)
+                Button("Try a sample invite") {
+                    password = ""
+                    focus = nil
+                    Task { await store.openSample(startWithInvite: true) }
+                }
+                .font(.headline)
+                .frame(minHeight: 44, alignment: .leading)
+                .disabled(store.isBusy)
             }
         }
     }
@@ -156,20 +165,36 @@ private struct WorkspaceTabs: View {
                 .tabItem { Label("Discover", systemImage: "safari") }.tag(Tab.discover)
             Group {
                 if let inbox = store.inbox {
-                    InboxView(store: inbox, sample: store.isSample, isActive: tab == .inbox && phase == .active && !covered)
+                    InboxView(store: inbox, sample: store.isSample,
+                              isActive: tab == .inbox && phase == .active && !covered,
+                              onInvite: store.canInvite ? { store.beginInvite() } : nil,
+                              onOpenTogether: { chat in
+                        guard tab == .inbox, inbox.selected?.id == chat, inbox.lockIn == .locked,
+                              await store.openTogether(in: chat),
+                              tab == .inbox, inbox.selected?.id == chat, inbox.lockIn == .locked else { return false }
+                        tab = .together
+                        return true
+                    })
                 } else {
                     WebFeatureView(title: "Inbox", copy: "Open your conversations on the web.", symbol: "envelope",
                                    path: "/connections", sample: store.isSample)
                 }
             }
             .tabItem { Label("Inbox", systemImage: "envelope") }.tag(Tab.inbox)
-            TogetherView(store: store) { thread in
+            TogetherView(store: store, onInbox: { tab = .inbox }) { thread in
                 store.inbox?.open(thread)
                 tab = .inbox
             }
                 .tabItem { Label("Together", systemImage: "link") }.tag(Tab.together)
             ProfileView(store: store, account: account)
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
+        }
+        .sheet(isPresented: Binding(get: { store.inviteFormID != nil },
+                                    set: { if !$0 { store.cancelInvite() } })) {
+            if let formID = store.inviteFormID {
+                DirectInviteSheet(store: store, formID: formID) { tab = .inbox }
+                    .id(formID)
+            }
         }
         .task(id: tab == .together && phase == .active && !covered && !store.isSample) {
             guard tab == .together, phase == .active, !covered, !store.isSample else { return }
@@ -179,6 +204,94 @@ private struct WorkspaceTabs: View {
                 await store.refresh()
             }
         }
+    }
+}
+
+private struct DirectInviteSheet: View {
+    @Bindable var store: LockedInStore
+    let formID: UUID
+    let onInbox: () -> Void
+    @Environment(\.scenePhase) private var phase
+    @FocusState private var editingEmail: Bool
+
+    var body: some View {
+        NavigationStack {
+            WorkspacePage {
+                if let receipt = store.inviteReceipt {
+                    Text("Invitation ready")
+                        .font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                    if let url = receipt.webURL {
+                        Text("Ask them to check their email, or share this private link directly. They’ll need the email you invited to accept.")
+                            .foregroundStyle(LockedInTheme.muted)
+                        ShareLink(item: url) {
+                            Label("Share private link", systemImage: "square.and.arrow.up")
+                                .frame(minHeight: 44, alignment: .leading)
+                        }
+                    } else if store.isSample {
+                        Text("No email was sent. Pretend Sam opened the invite on the web.")
+                            .foregroundStyle(LockedInTheme.muted)
+                        Button("Simulate Sam accepting") {
+                            Task { if await store.simulateSampleInviteAcceptance() { onInbox() } }
+                        }
+                        .buttonStyle(LockedInPrimary())
+                    }
+                    Text("Accepting opens a chat. It doesn’t lock either of you in.")
+                        .foregroundStyle(LockedInTheme.muted)
+                    if !store.isSample {
+                        Button("Go to Inbox") {
+                            store.cancelInvite()
+                            onInbox()
+                        }
+                        .buttonStyle(LockedInPrimary())
+                    }
+                } else {
+                    Text(store.isSample ? "Practice inviting Sam. Nothing is emailed." :
+                            "Send a private invite to chat. Accepting won’t lock either of you in.")
+                        .foregroundStyle(LockedInTheme.muted)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Their email").font(.headline)
+                        TextField("name@example.com", text: $store.inviteEmail)
+                            .accessibilityLabel("Their email")
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($editingEmail)
+                            .padding(12)
+                            .frame(minHeight: 48)
+                            .background(LockedInTheme.canvas, in: .rect(cornerRadius: 12))
+                            .disabled(store.isSendingInvite)
+                        if let error = store.inviteError {
+                            Text(store.isSample && error == .invalidInviteEmail ? "Use sam@example.test for this sample." : error.copy)
+                                .font(.footnote).foregroundStyle(LockedInTheme.accent)
+                        } else if InviteEmail.normalized(store.inviteEmail) == nil && !store.inviteEmail.isEmpty {
+                            Text("Enter a valid email address.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                        }
+                        Button {
+                            editingEmail = false
+                            Task { await store.sendInvite(formID: formID) }
+                        } label: {
+                            if store.isSendingInvite { ProgressView("Sending invite…").tint(.white) }
+                            else { Text(store.isSample ? "Create sample invite" : "Send private invite") }
+                        }
+                        .buttonStyle(LockedInPrimary())
+                        .disabled(!store.canSendInvite)
+                    }
+                    .lockedInCard()
+                }
+            }
+            .opacity(phase == .active ? 1 : 0)
+            .accessibilityHidden(phase != .active)
+            .allowsHitTesting(phase == .active)
+            .navigationTitle("Invite someone")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(store.inviteReceipt == nil ? "Cancel" : "Done") { store.cancelInvite() }
+                        .disabled(store.isSendingInvite)
+                }
+            }
+        }
+        .interactiveDismissDisabled(store.isSendingInvite)
     }
 }
 
@@ -250,6 +363,9 @@ extension LockedInError {
         case .invalidNote: "Write a note of up to 280 characters."
         case .invalidMessage: "Write a message of up to 2,000 characters."
         case .invalidReport: "Check the report details and try again."
+        case .invalidInviteEmail: "Enter a valid email address other than your own."
+        case .inviteUnavailable: "A new invitation can’t be sent right now."
+        case .lockInChanged: "This Lock In request changed. Refresh the chat before trying again."
         case .tooManyRequests: "Give it a moment, then try again."
         case .connection: "Couldn’t reach LockedIn. Check your connection and try again."
         case .invalidOrigin, .unexpectedResponse: "Couldn’t open LockedIn right now. Try again in a moment."

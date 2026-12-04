@@ -1,12 +1,13 @@
 # LockedIn for iPhone
 
-`LockedIn.xcodeproj` is the native iPhone app (iOS 17+). It uses the same account and Together note routes as the web app. This is the first development build, not a release candidate or a second LockedIn service.
+`LockedIn.xcodeproj` is the native iPhone app (iOS 17+). It uses the same account, chat, invitation and Together routes as the web app. This is a development build, not a release candidate or a second LockedIn service.
 
 ## Run locally
 
 1. Open `LockedIn.xcodeproj` in Xcode 16 or later.
 2. If no iPhone is listed, install an iOS simulator runtime from **Xcode → Settings → Components**. Select the `LockedIn` scheme and an iPhone simulator, then press Run.
 3. Choose **Try a sample space** to open Together as Avery and Sam. Try a note, then tap **Message Sam** or open **Inbox → Sam** and send a sample reply. Use **Profile → Exit sample space** to reset it. Nothing in this flow leaves the device.
+4. Choose **Try a sample invite** on the sign-in screen to practice from the beginning. Invite Sam, simulate Sam accepting, open Sam in Inbox, and ask to lock in. Together stays closed until you also simulate Sam choosing Lock In.
 
 Logging in instead uses the existing public LockedIn site and needs a verified account. A first request may have to wait for the hosted API to wake. Use a controlled test account when verifying live behavior. The first build keeps sessions in memory; quitting the process requires logging in again. It does not transfer a session to Safari, so web links may ask you to log in there separately. A device install needs a development signing team; the bundle ID here is for development and is not registered for distribution by this work.
 
@@ -27,7 +28,16 @@ The Swift tests use synthetic inputs, not LockedIn accounts or a production serv
 
 - Sign-in, the four-tab shell, Profile's signed-in identity and sign-out, and Together's note read/write flow.
 - Inbox and text chat for existing Discover, direct-invite, and Together conversations, with earlier message history, reporting and contact blocking. Open the same thread from Together’s Message button.
-- Discover, invitation and Lock In actions, sign-up, recovery, settings, and features such as Together’s Talk, Plans, Memories, and Our Week Together remain on the web.
+- Outgoing private invitations from Inbox or the empty Together screen, with a native share link. Accept the invitation on the web, then use the same chat on both platforms. The direct chat supports requesting, withdrawing, accepting or passing on Lock In.
+- To add context to a report, tap the ellipsis next to a received message and choose **Other**. **Cancel** discards the explanation without submitting; **Send report** submits it with the selected message.
+- Discover browsing and Discover-origin Lock In, invitation management and accepting email invites, sign-up, recovery, settings, and features such as Together’s Talk, Plans, Memories, and Our Week Together remain on the web.
+
+## Test an invite and Lock In across iPhone and web
+
+1. Use two verified test accounts that aren't already locked in. On the iPhone, open **Inbox → Invite someone**, enter the other account’s email, and tap **Send private invite**. The recipient can use the email or **Share private link**.
+2. On the web, sign in with the invited email, open and accept the invitation. Refresh Inbox on the iPhone and open the resulting conversation. Confirm you can message each other and Together is still closed.
+3. On the iPhone, choose **Ask to lock in → Send request**. Confirm the iPhone is waiting and Together still hasn’t opened. On the web, open the same chat, choose **Lock in together**, and confirm.
+4. In the iPhone chat, wait for the foreground refresh (about 15 seconds) or tap **⋯ → Refresh**. Tap **Open Together**. Confirm the same partner appears and **Message** returns to the same conversation. For the reverse consent test, have the web account initiate the Lock In request and confirm on the iPhone.
 
 ## Test iPhone ↔ web messaging
 

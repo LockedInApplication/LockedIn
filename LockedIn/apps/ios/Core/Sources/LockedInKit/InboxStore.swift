@@ -10,9 +10,17 @@ import Observation
     public private(set) var listNotice: String?
     public private(set) var chatNotice: String?
     public private(set) var isLoadingInbox = false
+    public private(set) var otherReport: OtherReport?
+    public private(set) var lockIn: DirectLockInState?
+    public private(set) var lockInError: LockedInError?
     public var draft = ""
 
-    private enum Work { case reading, sending, safety }
+    public struct OtherReport: Identifiable, Equatable, Sendable {
+        public let id = UUID()
+        fileprivate let messageID: UUID
+    }
+
+    private enum Work { case reading, sending, safety, lockIn }
     private var work: Work?
     private var deferredLatest: ChatPage?
     private var unavailableThreads = Set<ChatKey>()
@@ -53,7 +61,9 @@ import Observation
 
     public var isLoadingChat: Bool { work == .reading }
     public var isSending: Bool { work == .sending }
-    public var canUseChat: Bool { transcript != nil && work != .sending && work != .safety }
+    public var isSubmittingOtherReport: Bool { otherReport != nil && work == .safety }
+    public var isChoosingLockIn: Bool { work == .lockIn }
+    public var canUseChat: Bool { transcript != nil && work != .sending && work != .safety && work != .lockIn }
     public var canSend: Bool { canUseChat && MessageText.normalized(draft) != nil }
     public var hasNewerMessages: Bool { deferredLatest != nil }
 
@@ -94,6 +104,28 @@ import Observation
         await readMessages(before: before)
     }
 
+    public func chooseLockIn(_ choice: DirectLockInChoice, in chat: ChatKey) async {
+        guard isValid, isVisible, !Task.isCancelled, canUseChat, otherReport == nil,
+              selected?.id == chat, lockIn?.allows(choice) == true,
+              let direct = service as? any DirectLockInService else { return }
+        await withChat(.lockIn) { thread, ticket in
+            try await updateLockIn(ticket: ticket) {
+                try await direct.chooseDirectLockIn(choice, in: thread.id, ownerID: ownerID)
+            }
+        }
+    }
+
+    // The simulator uses the same consent state, but cannot act on a live service.
+    public func simulateSamplePartnerLockIn() async {
+        guard let simulation = service as? SampleWorkspace, isVisible, canUseChat, otherReport == nil,
+              case .requested(let id) = lockIn else { return }
+        await withChat(.lockIn) { thread, ticket in
+            try await updateLockIn(ticket: ticket) {
+                try await simulation.confirmAsSamplePartner(in: thread.id, ownerID: ownerID, requestID: id)
+            }
+        }
+    }
+
     public func showNewerMessages() {
         guard isVisible, canUseChat, let page = deferredLatest else { return }
         supersedeRead()
@@ -126,8 +158,35 @@ import Observation
         }
     }
 
-    public func reportMessage(_ messageID: UUID, reason: ReportReason, detail: String = "") async {
-        guard canUseChat, transcript?.items.contains(where: { $0.id == messageID && $0.author == .partner }) == true else { return }
+    public func reportMessage(_ messageID: UUID, reason: ReportReason) async {
+        guard otherReport == nil, canReport(messageID) else { return }
+        if reason == .other {
+            otherReport = .init(messageID: messageID)
+            return
+        }
+        await sendReport(messageID, reason: reason, detail: "")
+    }
+
+    public func submitOtherReport(_ report: OtherReport, detail: String) async {
+        guard otherReport == report, canReport(report.messageID) else { return }
+        guard let detail = ReportDetail.normalized(detail) else {
+            chatError = .invalidReport
+            return
+        }
+        await sendReport(report.messageID, reason: .other, detail: detail)
+    }
+
+    public func cancelOtherReport() {
+        guard !isSubmittingOtherReport else { return }
+        otherReport = nil
+    }
+
+    private func canReport(_ messageID: UUID) -> Bool {
+        isValid && isVisible && !Task.isCancelled && canUseChat &&
+            transcript?.items.contains(where: { $0.id == messageID && $0.author == .partner }) == true
+    }
+
+    private func sendReport(_ messageID: UUID, reason: ReportReason, detail: String) async {
         if reportAttempt?.messageID != messageID || reportAttempt?.reason != reason || reportAttempt?.detail != detail {
             reportAttempt = .init(messageID: messageID, reason: reason, detail: detail)
         }
@@ -137,6 +196,7 @@ import Observation
                                      detail: attempt.detail, requestID: attempt.id)
             guard isCurrent(ticket) else { return }
             reportAttempt = nil
+            if reason == .other { otherReport = nil }
             chatNotice = "Message reported for moderator review."
         }
     }
@@ -217,7 +277,26 @@ import Observation
                 transcript = .init(items: uniqueMessages(page.items + existing), nextCursor: page.nextCursor == before ? nil : page.nextCursor)
             } else {
                 try await mergeLatest(page, existing: existing, key: thread.id, ticket: ticket)
+                guard isCurrent(ticket), case .shared = thread.id, let direct = service as? any DirectLockInService else { return }
+                try await updateLockIn(ticket: ticket) {
+                    try await direct.directLockIn(in: thread.id, ownerID: ownerID)
+                }
             }
+        }
+    }
+
+    private func updateLockIn(ticket: UUID, load: () async throws -> DirectLockInState?) async throws {
+        do {
+            let state = try await load()
+            guard isCurrent(ticket) else { return }
+            lockIn = state
+            lockInError = nil
+        } catch {
+            guard isCurrent(ticket) else { return }
+            let failure = (error as? LockedInError) ?? .unexpectedResponse
+            lockIn = nil
+            if failure.endsSession || failure == .spaceUnavailable { throw failure }
+            lockInError = failure
         }
     }
 
@@ -275,6 +354,7 @@ import Observation
             if failure.endsSession {
                 await endSession(failure)
             } else {
+                if state == .reading || failure == .spaceUnavailable { clearLockIn() }
                 if failure == .spaceUnavailable {
                     transcript = nil
                     deferredLatest = nil
@@ -320,12 +400,20 @@ import Observation
         deferredLatest = nil
         chatError = nil
         chatNotice = nil
+        otherReport = nil
+        clearLockIn()
+    }
+
+    private func clearLockIn() {
+        lockIn = nil
+        lockInError = nil
     }
 
     private func clearDrafts() {
         draft = ""
         sendAttempt = nil
         reportAttempt = nil
+        otherReport = nil
     }
 
     private func uniqueMessages(_ items: [ChatMessage]) -> [ChatMessage] {

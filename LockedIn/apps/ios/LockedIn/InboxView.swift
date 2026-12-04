@@ -5,6 +5,8 @@ struct InboxView: View {
     let store: InboxStore
     let sample: Bool
     let isActive: Bool
+    let onInvite: (() -> Void)?
+    let onOpenTogether: (ChatKey) async -> Bool
 
     private struct Focus: Hashable {
         let visible: Bool
@@ -23,6 +25,12 @@ struct InboxView: View {
                 if let notice = store.listNotice {
                     Text(sample ? "Contact blocked in this sample." : notice).foregroundStyle(LockedInTheme.accent)
                 }
+                if let onInvite {
+                    Button(action: onInvite) {
+                        Label("Invite someone", systemImage: "envelope")
+                    }
+                    .buttonStyle(LockedInPrimary())
+                }
                 threadList
                 if !sample {
                     Link(destination: LockedInSite.page("/connections")) {
@@ -35,7 +43,7 @@ struct InboxView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: selectedKey) { key in
                 if let selected = store.selected, selected.id == key {
-                    ChatView(store: store, thread: selected, sample: sample)
+                    ChatView(store: store, thread: selected, sample: sample, onOpenTogether: onOpenTogether)
                         .id(key)
                 }
             }
@@ -73,7 +81,11 @@ struct InboxView: View {
             if page.threads.isEmpty && !page.isPartial && page.nextCursor == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("No conversations yet.").font(.system(.title2, design: .serif))
-                    Text("When you connect with someone, your chat appears here.").foregroundStyle(LockedInTheme.muted)
+                    Text("When someone accepts your invite, their chat appears here.")
+                        .foregroundStyle(LockedInTheme.muted)
+                    Button("Check for chats") { Task { await store.refreshInbox() } }
+                        .frame(minHeight: 44, alignment: .leading)
+                        .disabled(store.isLoadingInbox)
                 }
                 .lockedInCard()
             }

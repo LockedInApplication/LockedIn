@@ -1,33 +1,92 @@
 import Foundation
 
-actor SampleWorkspace: WorkspaceService, InboxService {
+actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, DirectLockInService {
+    private enum Stage: Equatable {
+        case uninvited, invited, chatting(DirectLockInState), together
+    }
+
     private let owner = "sample-avery"
     private let pair = UUID(uuidString: "a1146de0-8076-409e-b34d-04b7f8b340e9")!
     private let chatID = UUID(uuidString: "12c0ef44-af7e-4edd-b102-16cf90ad4c1f")!
     private var chat: ChatKey { .shared(chatID) }
     private var yours: HomeNotes.Note?
     private var blocked = false
+    private let invitationPractice: Bool
+    private var stage: Stage
     private var receipts: [UUID: ChatMessage] = [:]
     private var transcript: [ChatMessage] = [
         .init(id: UUID(), sequence: "1", author: .partner, text: "Still up for a walk this weekend?", createdAt: "2026-12-04T16:05:00Z"),
     ]
 
+    init(startWithInvite: Bool = false) {
+        invitationPractice = startWithInvite
+        stage = startWithInvite ? .uninvited : .together
+    }
+
+    private var hasChat: Bool {
+        switch stage {
+        case .uninvited, .invited: false
+        case .chatting, .together: !blocked
+        }
+    }
+
     func signIn(email: String, password: String) async throws -> String { owner }
 
     func overview() async throws -> WorkspaceOverview {
         .init(user: .init(id: owner, name: "Avery", email: "avery@example.test"),
-              relationship: .init(id: pair, isMutuallyLockedIn: true, partner: .init(name: "Sam")),
-              messaging: .init(enabled: true, conversationId: blocked ? nil : chatID))
+              relationship: stage == .together ? .init(id: pair, isMutuallyLockedIn: true, partner: .init(name: "Sam")) : nil,
+              messaging: .init(enabled: true, conversationId: stage == .together && hasChat ? chatID : nil),
+              canInviteToChat: stage == .uninvited || stage == .invited,
+              lockIn: invitationPractice && stage == .together && hasChat ? .locked : nil)
+    }
+
+    func createDirectInvite(email: String, ownerID: String) async throws -> DirectInviteReceipt {
+        guard ownerID == owner else { throw LockedInError.accountChanged }
+        guard InviteEmail.normalized(email) == "sam@example.test" else { throw LockedInError.invalidInviteEmail }
+        guard stage == .uninvited || stage == .invited else { throw LockedInError.inviteUnavailable }
+        stage = .invited
+        return .init(webURL: nil)
+    }
+
+    func acceptSampleInvite() -> Bool {
+        guard stage == .invited else { return false }
+        stage = .chatting(.available)
+        transcript = []
+        return true
+    }
+
+    func directLockIn(in chat: ChatKey, ownerID: String) async throws -> DirectLockInState? {
+        try check(chat, ownerID: ownerID)
+        if case .chatting(let state) = stage { return state }
+        return invitationPractice && stage == .together ? .locked : nil
+    }
+
+    func chooseDirectLockIn(_ choice: DirectLockInChoice, in chat: ChatKey, ownerID: String) async throws -> DirectLockInState? {
+        try check(chat, ownerID: ownerID)
+        guard case .chatting(let current) = stage, current.allows(choice) else { throw LockedInError.lockInChanged }
+        switch choice {
+        case .request: stage = .chatting(.requested(UUID()))
+        case .withdraw, .pass: stage = .chatting(.available)
+        case .confirm: stage = .together
+        }
+        return try await directLockIn(in: chat, ownerID: ownerID)
+    }
+
+    func confirmAsSamplePartner(in chat: ChatKey, ownerID: String, requestID: UUID) async throws -> DirectLockInState? {
+        try check(chat, ownerID: ownerID)
+        guard stage == .chatting(.requested(requestID)) else { throw LockedInError.lockInChanged }
+        stage = .together
+        return .locked
     }
 
     func notes(relationshipID: UUID, ownerID: String) async throws -> HomeNotes {
-        guard relationshipID == pair, ownerID == owner else { throw LockedInError.spaceUnavailable }
+        guard stage == .together, relationshipID == pair, ownerID == owner else { throw LockedInError.spaceUnavailable }
         return .init(yours: yours,
-                     partner: .init(text: "I’m glad we made time for that walk. Let’s do it again soon.", updatedAt: "2026-12-04T16:00:00Z"))
+                     partner: invitationPractice ? nil : .init(text: "I’m glad we made time for that walk. Let’s do it again soon.", updatedAt: "2026-12-04T16:00:00Z"))
     }
 
     func share(_ text: String, relationshipID: UUID, ownerID: String) async throws -> HomeNotes {
-        guard relationshipID == pair, ownerID == owner else { throw LockedInError.spaceUnavailable }
+        guard stage == .together, relationshipID == pair, ownerID == owner else { throw LockedInError.spaceUnavailable }
         guard let text = NoteText.normalized(text) else { throw LockedInError.invalidNote }
         yours = .init(text: text, updatedAt: Date().ISO8601Format())
         return try await notes(relationshipID: relationshipID, ownerID: ownerID)
@@ -35,7 +94,8 @@ actor SampleWorkspace: WorkspaceService, InboxService {
 
     func inbox(ownerID: String, before: UUID?) async throws -> InboxPage {
         guard ownerID == owner else { throw LockedInError.accountChanged }
-        return .init(threads: blocked ? [] : [.init(id: chat, partnerName: "Sam", source: .together)], nextCursor: nil, isPartial: false)
+        let threads: [InboxThread] = hasChat ? [.init(id: chat, partnerName: "Sam", source: stage == .together ? .together : .direct)] : []
+        return .init(threads: threads, nextCursor: nil, isPartial: false)
     }
 
     func messages(in chat: ChatKey, ownerID: String, before: String?) async throws -> ChatPage {
@@ -67,7 +127,7 @@ actor SampleWorkspace: WorkspaceService, InboxService {
 
     private func check(_ candidate: ChatKey, ownerID: String) throws {
         guard ownerID == owner else { throw LockedInError.accountChanged }
-        guard chat == candidate, !blocked else { throw LockedInError.spaceUnavailable }
+        guard chat == candidate, hasChat else { throw LockedInError.spaceUnavailable }
     }
 
     func close() async { await discardSession() }

@@ -21,14 +21,22 @@ public struct WorkspaceOverview: Decodable, Equatable, Sendable {
     public let relationship: Relationship?
     let messaging: MessagingLink?
     let directChats: [DirectThread]?
+    let canInviteToChat: Bool?
+    let lockIn: DirectLockInState?
 
     public var togetherChatID: UUID? { messaging?.enabled == true ? messaging?.conversationId : nil }
+    var allowsDirectInvite: Bool {
+        messaging?.enabled == true && canInviteToChat == true && relationship?.isMutuallyLockedIn != true
+    }
 
-    init(user: Member, relationship: Relationship?, messaging: MessagingLink? = nil, directChats: [DirectThread]? = nil) {
+    init(user: Member, relationship: Relationship?, messaging: MessagingLink? = nil,
+         directChats: [DirectThread]? = nil, canInviteToChat: Bool? = nil, lockIn: DirectLockInState? = nil) {
         self.user = user
         self.relationship = relationship
         self.messaging = messaging
         self.directChats = directChats
+        self.canInviteToChat = canInviteToChat
+        self.lockIn = lockIn
     }
 
     struct MessagingLink: Decodable, Equatable, Sendable {
@@ -74,6 +82,7 @@ public struct HomeNotes: Decodable, Equatable, Sendable {
 public enum LockedInError: Error, Equatable, Sendable {
     case invalidOrigin, invalidNote, invalidMessage, invalidReport, wrongCredentials, emailNotVerified, sessionExpired
     case accountChanged, spaceUnavailable, connection, tooManyRequests, unexpectedResponse
+    case invalidInviteEmail, inviteUnavailable, lockInChanged
 }
 
 public enum NoteText {

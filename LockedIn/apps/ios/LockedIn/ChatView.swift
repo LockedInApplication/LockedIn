@@ -5,10 +5,15 @@ struct ChatView: View {
     @Bindable var store: InboxStore
     let thread: InboxThread
     let sample: Bool
+    let onOpenTogether: (ChatKey) async -> Bool
+    @Environment(\.scenePhase) private var phase
     @State private var followsLatest = true
     @State private var confirmBlock = false
     @State private var confirmReport = false
     @State private var reportTarget: UUID?
+    @State private var pendingLockIn: DirectLockInChoice?
+    @State private var openingTogether = false
+    @State private var openTogetherFailed = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,6 +37,7 @@ struct ChatView: View {
                 .frame(minHeight: 44)
             }
             if let page = store.transcript {
+                lockInPanel
                 history(page)
                 composer
             } else if store.chatError == nil {
@@ -79,6 +85,88 @@ struct ChatView: View {
         } message: { _ in
             Text(sample ? "This is practice. Nothing is sent." : "Choose a reason. Moderators can review the selected message.")
         }
+        .alert(pendingLockIn == .request ? "Ask to lock in?" : "Lock in together?",
+               isPresented: Binding(get: { pendingLockIn != nil }, set: { if !$0 { pendingLockIn = nil } }),
+               presenting: pendingLockIn) { choice in
+            Button(choice == .request ? "Send request" : "Yes, lock in") { chooseLockIn(choice) }
+            Button("Not yet", role: .cancel) {}
+        } message: { _ in
+            Text(sample ? "This stays in the sample. Together opens only once you both choose to lock in." :
+                    "If you both agree, Together opens, Discovery pauses for both of you, and new invitations stop. You keep your existing chats and plans.")
+        }
+        .onChange(of: store.lockIn) { _, _ in pendingLockIn = nil; openTogetherFailed = false }
+        .onChange(of: phase) { _, next in if next != .active { pendingLockIn = nil } }
+        .sheet(item: Binding(get: { store.otherReport }, set: { if $0 == nil { store.cancelOtherReport() } })) { report in
+            OtherReportSheet(store: store, report: report, sample: sample)
+        }
+    }
+
+    @ViewBuilder private var lockInPanel: some View {
+        if store.lockIn != nil || store.lockInError != nil || store.isChoosingLockIn {
+            VStack(alignment: .leading, spacing: 4) {
+                switch store.lockIn {
+                case .available:
+                    Button("Ask to lock in") { pendingLockIn = .request }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                case .requested(let id):
+                    Text("Waiting for both of you").font(.subheadline.weight(.semibold))
+                    Text("You’ve asked to lock in. You can keep chatting while they decide.")
+                        .font(.footnote).foregroundStyle(LockedInTheme.muted)
+                    Button("Withdraw request") { chooseLockIn(.withdraw(id)) }
+                        .font(.subheadline).frame(minHeight: 44)
+                    if sample {
+                        Button("Simulate Sam choosing Lock In") { Task { await store.simulateSamplePartnerLockIn() } }
+                            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    }
+                case .received(let id):
+                    Text("You’ve been invited to lock in.").font(.subheadline.weight(.semibold))
+                    Text("You can keep chatting either way.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { incomingLockInActions(id) }
+                        VStack(alignment: .leading) { incomingLockInActions(id) }
+                    }
+                case .locked:
+                    Text("You both chose to lock in.").font(.subheadline.weight(.semibold))
+                    Button(openingTogether ? "Opening Together…" : "Open Together") {
+                        openingTogether = true
+                        openTogetherFailed = false
+                        Task {
+                            openTogetherFailed = !(await onOpenTogether(thread.id))
+                            openingTogether = false
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    .disabled(openingTogether)
+                    if openTogetherFailed {
+                        Text("Couldn’t open Together from this chat. Try again in a moment.")
+                            .font(.footnote).foregroundStyle(LockedInTheme.muted)
+                    }
+                case nil: EmptyView()
+                }
+                if let failure = store.lockInError {
+                    Text(failure.copy).font(.footnote).foregroundStyle(LockedInTheme.muted)
+                    Button("Refresh Lock In") { Task { await store.refreshChat() } }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
+                if store.isChoosingLockIn { ProgressView("Saving your choice…").font(.footnote) }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .background(LockedInTheme.paper)
+            .disabled(store.isChoosingLockIn || !store.canUseChat)
+        }
+    }
+
+    @ViewBuilder private func incomingLockInActions(_ id: UUID) -> some View {
+        Button("Lock in together") { pendingLockIn = .confirm(id) }
+            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        Button("Not now") { chooseLockIn(.pass(id)) }
+            .font(.subheadline).frame(minHeight: 44)
+    }
+
+    private func chooseLockIn(_ choice: DirectLockInChoice) {
+        Task { await store.chooseLockIn(choice, in: thread.id) }
     }
 
     private func history(_ page: ChatPage) -> some View {
@@ -208,6 +296,69 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 16)
+    }
+}
+
+private struct OtherReportSheet: View {
+    let store: InboxStore
+    let report: InboxStore.OtherReport
+    let sample: Bool
+    @Environment(\.scenePhase) private var phase
+    @State private var detail = ""
+    @State private var triedToSend = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Add an explanation", text: $detail, axis: .vertical)
+                        .accessibilityLabel("What happened? (optional)")
+                        .lineLimit(4...8)
+                        .disabled(store.isSubmittingOtherReport)
+                } header: {
+                    Text("What happened? (optional)")
+                } footer: {
+                    Text(sample ? "This is practice. Nothing is sent." :
+                        "Moderators can review your explanation and the message you selected.")
+                }
+                if ReportDetail.normalized(detail) == nil {
+                    Text("Keep your explanation to 1,000 characters and remove any unsupported characters.")
+                        .font(.footnote).foregroundStyle(LockedInTheme.accent)
+                }
+                if triedToSend, let error = store.chatError {
+                    Text(error.copy).font(.footnote).foregroundStyle(LockedInTheme.accent)
+                }
+                Section {
+                    Button {
+                        let explanation = detail
+                        triedToSend = true
+                        Task { await store.submitOtherReport(report, detail: explanation) }
+                    } label: {
+                        if store.isSubmittingOtherReport {
+                            ProgressView("Sending report…")
+                        } else {
+                            Text("Send report").fontWeight(.semibold)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .disabled(!store.canUseChat || ReportDetail.normalized(detail) == nil)
+                }
+            }
+            .opacity(phase == .active ? 1 : 0)
+            .accessibilityHidden(phase != .active)
+            .allowsHitTesting(phase == .active)
+            .scrollContentBackground(.hidden)
+            .background(LockedInTheme.canvas)
+            .navigationTitle("Report message")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { store.cancelOtherReport() }
+                        .disabled(store.isSubmittingOtherReport)
+                }
+            }
+        }
+        .interactiveDismissDisabled(store.isSubmittingOtherReport)
     }
 }
 

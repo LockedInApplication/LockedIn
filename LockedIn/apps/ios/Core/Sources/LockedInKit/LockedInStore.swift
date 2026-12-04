@@ -12,7 +12,12 @@ import Observation
     public private(set) var isSharingNote = false
     public private(set) var isSample = false
     public private(set) var isBusy = false
+    public private(set) var inviteFormID: UUID?
+    public private(set) var inviteReceipt: DirectInviteReceipt?
+    public private(set) var inviteError: LockedInError?
+    public private(set) var isSendingInvite = false
     public var draft = ""
+    public var inviteEmail = ""
 
     private let makeLiveService: @MainActor () throws -> any WorkspaceService
     private var connection: Connection?
@@ -32,15 +37,24 @@ import Observation
         isEditingNote && notes != nil && !isBusy && NoteText.normalized(draft) != nil
     }
 
+    public var canInvite: Bool {
+        overview?.allowsDirectInvite == true && connection?.service is any DirectInviteService
+    }
+
+    public var canSendInvite: Bool {
+        canInvite && inviteFormID != nil && inviteReceipt == nil && !isBusy &&
+            InviteEmail.normalized(inviteEmail) != nil
+    }
+
     public func signIn(email: String, password: String) async {
         guard !isBusy, connection == nil, !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !password.isEmpty else { return }
         await enter(makeService: makeLiveService, email: email, password: password, sample: false)
     }
 
-    public func openSample() async {
+    public func openSample(startWithInvite: Bool = false) async {
         guard !isBusy, connection == nil else { return }
-        await enter(makeService: { SampleWorkspace() }, email: "", password: "", sample: true)
+        await enter(makeService: { SampleWorkspace(startWithInvite: startWithInvite) }, email: "", password: "", sample: true)
     }
 
     private func enter(makeService: @MainActor () throws -> any WorkspaceService, email: String, password: String, sample: Bool) async {
@@ -69,22 +83,77 @@ import Observation
         }
     }
 
-    public func refresh() async {
-        guard let connection else { return }
+    @discardableResult public func refresh() async -> Bool {
+        guard let connection else { return false }
         while isBusy, !Task.isCancelled, self.connection?.id == connection.id {
             await withCheckedContinuation { idleWaiters.append($0) }
         }
-        guard !Task.isCancelled, self.connection?.id == connection.id else { return }
+        guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
         isBusy = true
         error = nil
         defer { finishOperation() }
         do {
-            await openOverview(try await checkedOverview(connection), connection: connection)
+            let summary = try await checkedOverview(connection)
+            guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
+            await openOverview(summary, connection: connection)
+            return !Task.isCancelled && self.connection?.id == connection.id
         } catch {
-            guard self.connection?.id == connection.id else { return }
+            guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
             notes = nil
             await handle(error)
+            return false
         }
+    }
+
+    public func openTogether(in chat: ChatKey) async -> Bool {
+        guard case .shared(let id) = chat, await refresh() else { return false }
+        // The server leaves the relationship intact after a chat block but no
+        // longer includes Lock In for a denied chat.
+        return overview?.relationship?.isMutuallyLockedIn == true && overview?.togetherChatID == id &&
+            overview?.lockIn == .locked
+    }
+
+    public func beginInvite() {
+        guard canInvite, !isBusy, inviteFormID == nil else { return }
+        if isSample { inviteEmail = "sam@example.test" }
+        inviteFormID = UUID()
+    }
+
+    public func cancelInvite() {
+        inviteFormID = nil
+        inviteEmail = ""
+        inviteError = nil
+        inviteReceipt = nil
+    }
+
+    public func sendInvite(formID: UUID) async {
+        guard inviteFormID == formID, canSendInvite, !Task.isCancelled,
+              let connection, let invites = connection.service as? any DirectInviteService,
+              let address = InviteEmail.normalized(inviteEmail) else { return }
+        isBusy = true
+        isSendingInvite = true
+        inviteError = nil
+        defer { isSendingInvite = false; finishOperation() }
+        do {
+            let receipt = try await invites.createDirectInvite(email: address, ownerID: connection.ownerID)
+            guard self.connection?.id == connection.id, inviteFormID == formID, !Task.isCancelled else { return }
+            inviteReceipt = receipt
+            inviteEmail = ""
+        } catch {
+            guard self.connection?.id == connection.id else { return }
+            let failure = (error as? LockedInError) ?? .unexpectedResponse
+            if failure.endsSession { await handle(failure) }
+            else if inviteFormID == formID, !Task.isCancelled { inviteError = failure }
+        }
+    }
+
+    @discardableResult public func simulateSampleInviteAcceptance() async -> Bool {
+        guard isSample, let simulation = connection?.service as? SampleWorkspace, let formID = inviteFormID,
+              inviteReceipt != nil else { return false }
+        let accepted = await simulation.acceptSampleInvite()
+        guard accepted, inviteFormID == formID, !Task.isCancelled else { return false }
+        cancelInvite()
+        return true
     }
 
     public func beginNote() {
@@ -148,6 +217,7 @@ import Observation
             notes = nil
         }
         overview = summary
+        if !summary.allowsDirectInvite { cancelInvite() }
         guard let pair = summary.relationship, pair.isMutuallyLockedIn else { return }
         do {
             let fetched = try await connection.service.notes(relationshipID: pair.id, ownerID: connection.ownerID)
@@ -192,6 +262,7 @@ import Observation
         notes = nil
         notice = nil
         isSample = false
+        cancelInvite()
         clearDraft()
         if signOutRemotely { await previous?.service.close() }
         else { await previous?.service.discardSession() }

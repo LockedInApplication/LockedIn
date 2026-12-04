@@ -60,6 +60,16 @@ public enum ReportReason: String, CaseIterable, Identifiable, Sendable {
     public var id: Self { self }
 }
 
+public enum ReportDetail {
+    public static let limit = 1_000
+
+    public static func normalized(_ text: String) -> String? {
+        let detail = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard detail.utf16.count <= limit, !detail.utf16.contains(0) else { return nil }
+        return detail
+    }
+}
+
 public enum MessageText {
     public static let limit = 2_000
     // Match ECMAScript String.trim(), which the API applies before saving.

@@ -1,7 +1,8 @@
 import Foundation
 
-public struct LockedInAPI: WorkspaceService {
+public struct LockedInAPI: WorkspaceService, DirectInviteService {
     typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
+    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn }
 
     private static let openingTimeout: TimeInterval = 90
     private static let requestTimeout: TimeInterval = 15
@@ -55,6 +56,28 @@ public struct LockedInAPI: WorkspaceService {
         try await decode(WorkspaceOverview.self, data: request("/api/journey/overview"))
     }
 
+    func createDirectInvite(email: String, ownerID: String) async throws -> DirectInviteReceipt {
+        guard let address = InviteEmail.normalized(email) else { throw LockedInError.invalidInviteEmail }
+        // This legacy route binds the sender to its authenticated session. Check the
+        // identity and feature gate on this same, isolated session before posting.
+        let summary = try await overview()
+        guard summary.user.id == ownerID else { throw LockedInError.accountChanged }
+        guard summary.allowsDirectInvite else { throw LockedInError.inviteUnavailable }
+        guard summary.user.email.lowercased() != address else { throw LockedInError.invalidInviteEmail }
+        try Task.checkCancellation()
+        let body = try JSONEncoder().encode(["email": address])
+        let data = try await request("/api/journey/invites", method: "POST", body: body, purpose: .directInvite)
+        let saved = try decode(InviteReply.self, data: data)
+        guard UUID(uuidString: saved.token) != nil,
+              var page = URLComponents(url: origin, resolvingAgainstBaseURL: false) else {
+            throw LockedInError.unexpectedResponse
+        }
+        page.path = "/journey"
+        page.queryItems = [URLQueryItem(name: "invite", value: saved.token)]
+        guard let url = page.url else { throw LockedInError.unexpectedResponse }
+        return .init(webURL: url)
+    }
+
     public func notes(relationshipID: UUID, ownerID: String) async throws -> HomeNotes {
         try await decode(HomeNotes.self, data: request(notesPath(relationshipID), ownerID: ownerID))
     }
@@ -77,7 +100,8 @@ public struct LockedInAPI: WorkspaceService {
     }
 
     func request(_ path: String, method: String = "GET", body: Data? = nil, ownerID: String? = nil,
-                 ownerHeader: String = "X-Together-Owner", signingIn: Bool = false) async throws -> Data {
+                 ownerHeader: String = "X-Together-Owner", signingIn: Bool = false,
+                 purpose: RequestPurpose = .standard) async throws -> Data {
         guard path.hasPrefix("/api/"), let url = URL(string: path, relativeTo: origin)?.absoluteURL,
               url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port else { throw LockedInError.invalidOrigin }
         // The first request can have to wait for the web service and API to wake.
@@ -99,8 +123,19 @@ public struct LockedInAPI: WorkspaceService {
         catch { throw LockedInError.connection }
 
         if (200..<300).contains(status) { return data }
-        let code = (try? JSONDecoder().decode(ErrorReply.self, from: data))?.code
-        if code == "EMAIL_NOT_VERIFIED" { throw LockedInError.emailNotVerified }
+        let problem = try? JSONDecoder().decode(ErrorReply.self, from: data)
+        if problem?.code == "EMAIL_NOT_VERIFIED" { throw LockedInError.emailNotVerified }
+        if purpose == .directInvite {
+            if status == 400 { throw LockedInError.invalidInviteEmail }
+            if status == 409 { throw LockedInError.inviteUnavailable }
+        }
+        // These two business conflicts are distinct from the same status used by
+        // the account-identity guard. Unknown conflicts still fail closed.
+        if purpose == .directLockIn, status == 409,
+           problem?.error == "This Lock In request changed. Review the latest choice." ||
+           problem?.error == "You can’t lock in from this chat right now." {
+            throw LockedInError.lockInChanged
+        }
         switch status {
         case 401: throw signingIn ? LockedInError.wrongCredentials : .sessionExpired
         case 403, 404: throw LockedInError.spaceUnavailable
@@ -123,7 +158,8 @@ public struct LockedInAPI: WorkspaceService {
         let user: User
     }
 
-    private struct ErrorReply: Decodable { let code: String? }
+    private struct InviteReply: Decodable { let token: String }
+    private struct ErrorReply: Decodable { let code: String?; let error: String? }
 }
 
 // JSON endpoints never need to redirect. Never forward credentials or cookies to another URL.

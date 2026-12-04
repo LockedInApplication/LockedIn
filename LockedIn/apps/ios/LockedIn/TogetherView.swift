@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TogetherView: View {
     @Bindable var store: LockedInStore
+    let onInbox: () -> Void
     let onMessage: (InboxThread) -> Void
 
     var body: some View {
@@ -47,6 +48,13 @@ struct TogetherView: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(store.error?.copy ?? "Together opens when you both choose to lock in.")
                         .foregroundStyle(LockedInTheme.muted)
+                    if store.canInvite {
+                        Button("Invite someone you know") { store.beginInvite() }
+                            .buttonStyle(LockedInPrimary())
+                            .disabled(store.isBusy)
+                    }
+                    Button("Open Inbox", action: onInbox)
+                        .frame(minHeight: 44, alignment: .leading)
                     if !store.isSample {
                         Link("Open Together on the web", destination: LockedInSite.page("/journey"))
                             .frame(minHeight: 44, alignment: .leading)

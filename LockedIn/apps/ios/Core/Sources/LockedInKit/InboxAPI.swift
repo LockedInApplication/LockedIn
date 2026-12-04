@@ -1,6 +1,6 @@
 import Foundation
 
-extension LockedInAPI: InboxService {
+extension LockedInAPI: InboxService, DirectLockInService {
     func inbox(ownerID: String, before: UUID?) async throws -> InboxPage {
         let overview = try await overview()
         guard overview.user.id == ownerID else { throw LockedInError.accountChanged }
@@ -47,6 +47,22 @@ extension LockedInAPI: InboxService {
         try await owned(paged("\(chat.path)/messages", before: before), ownerID: ownerID)
     }
 
+    func directLockIn(in chat: ChatKey, ownerID: String) async throws -> DirectLockInState? {
+        guard case .shared(let id) = chat else { return nil }
+        let metadata: DirectLockInMetadata = try await owned(chat.path, ownerID: ownerID)
+        guard metadata.id == id else { throw LockedInError.unexpectedResponse }
+        guard metadata.canChat else { throw LockedInError.spaceUnavailable }
+        return metadata.lockIn
+    }
+
+    func chooseDirectLockIn(_ choice: DirectLockInChoice, in chat: ChatKey, ownerID: String) async throws -> DirectLockInState? {
+        guard case .shared = chat else { throw LockedInError.spaceUnavailable }
+        let state: DirectLockInState? = try await owned("\(chat.path)/lock-in", ownerID: ownerID, body: choice.body,
+                                                        header: chat.ownerHeader, purpose: .directLockIn)
+        guard choice.accepts(state) else { throw LockedInError.unexpectedResponse }
+        return state
+    }
+
     func sendMessage(_ text: String, in chat: ChatKey, ownerID: String, requestID: UUID) async throws -> ChatMessage {
         guard let message = MessageText.normalized(text) else { throw LockedInError.invalidMessage }
         let saved: ChatMessage = try await owned("\(chat.path)/messages", ownerID: ownerID,
@@ -70,8 +86,7 @@ extension LockedInAPI: InboxService {
     }
 
     func report(_ messageID: UUID, in chat: ChatKey, ownerID: String, reason: ReportReason, detail: String, requestID: UUID) async throws {
-        let explanation = detail.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard explanation.utf16.count <= 1_000, !explanation.utf16.contains(0) else { throw LockedInError.invalidReport }
+        guard let explanation = ReportDetail.normalized(detail) else { throw LockedInError.invalidReport }
         var body = ["reason": reason.rawValue, "requestId": requestID.wireValue]
         if !explanation.isEmpty { body["detail"] = explanation }
         let path: String
@@ -100,9 +115,9 @@ extension LockedInAPI: InboxService {
     }
 
     private func owned<T: Decodable>(_ path: String, ownerID: String, body: [String: String]? = nil,
-                                    header: String = "X-Messaging-Owner") async throws -> T {
+                                    header: String = "X-Messaging-Owner", purpose: RequestPurpose = .standard) async throws -> T {
         let data = try await request(path, method: body == nil ? "GET" : "POST", body: body.map { try JSONEncoder().encode($0) },
-                                     ownerID: body == nil ? nil : ownerID, ownerHeader: header)
+                                     ownerID: body == nil ? nil : ownerID, ownerHeader: header, purpose: purpose)
         guard try decode(EnvelopeOwner.self, data: data).ownerId == ownerID else { throw LockedInError.accountChanged }
         return try decode(EnvelopeValue<T>.self, data: data).value
     }
@@ -125,6 +140,12 @@ private struct ChatMetadata: Decodable {
     let canChat: Bool
     let partner: ChatPartner
     let opening: Opening?
+}
+
+private struct DirectLockInMetadata: Decodable {
+    let id: UUID
+    let canChat: Bool
+    let lockIn: DirectLockInState?
 }
 
 private struct ChatReceipt: Decodable {

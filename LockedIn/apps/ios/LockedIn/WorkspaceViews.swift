@@ -11,7 +11,7 @@ struct WorkspaceRoot: View {
     var body: some View {
         Group {
             if let account = store.overview?.user {
-                WorkspaceTabs(store: store, account: account)
+                WorkspaceTabs(store: store, account: account, covered: covered)
                     .id(account.id)
             } else {
                 SignInView(store: store)
@@ -31,7 +31,10 @@ struct WorkspaceRoot: View {
             }
         }
         .onChange(of: phase) { _, next in
-            if next != .active, store.overview != nil { needsRecheck = true }
+            if next != .active, store.overview != nil {
+                needsRecheck = true
+                store.inbox?.hidePrivateContent()
+            }
         }
         .task(id: phase) {
             if phase == .active, needsRecheck {
@@ -140,6 +143,7 @@ private struct SignInView: View {
 private struct WorkspaceTabs: View {
     let store: LockedInStore
     let account: WorkspaceOverview.Member
+    let covered: Bool
     @State private var tab = Tab.together
     @Environment(\.scenePhase) private var phase
 
@@ -150,16 +154,25 @@ private struct WorkspaceTabs: View {
             WebFeatureView(title: "Discover", copy: "Meet people with intention.", symbol: "safari",
                            path: "/discover", sample: store.isSample)
                 .tabItem { Label("Discover", systemImage: "safari") }.tag(Tab.discover)
-            WebFeatureView(title: "Inbox", copy: "Your invitations and conversations are still in LockedIn.", symbol: "envelope",
-                           path: "/connections", sample: store.isSample)
-                .tabItem { Label("Inbox", systemImage: "envelope") }.tag(Tab.inbox)
-            TogetherView(store: store)
+            Group {
+                if let inbox = store.inbox {
+                    InboxView(store: inbox, sample: store.isSample, isActive: tab == .inbox && phase == .active && !covered)
+                } else {
+                    WebFeatureView(title: "Inbox", copy: "Open your conversations on the web.", symbol: "envelope",
+                                   path: "/connections", sample: store.isSample)
+                }
+            }
+            .tabItem { Label("Inbox", systemImage: "envelope") }.tag(Tab.inbox)
+            TogetherView(store: store) { thread in
+                store.inbox?.open(thread)
+                tab = .inbox
+            }
                 .tabItem { Label("Together", systemImage: "link") }.tag(Tab.together)
             ProfileView(store: store, account: account)
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
-        .task(id: tab == .together && phase == .active && !store.isSample) {
-            guard tab == .together, phase == .active, !store.isSample else { return }
+        .task(id: tab == .together && phase == .active && !covered && !store.isSample) {
+            guard tab == .together, phase == .active, !covered, !store.isSample else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) }
                 catch { return }
@@ -235,6 +248,8 @@ extension LockedInError {
         case .accountChanged: "Your account changed. Log in again to keep your space private."
         case .spaceUnavailable: "Notes aren’t available in this space right now."
         case .invalidNote: "Write a note of up to 280 characters."
+        case .invalidMessage: "Write a message of up to 2,000 characters."
+        case .invalidReport: "Check the report details and try again."
         case .tooManyRequests: "Give it a moment, then try again."
         case .connection: "Couldn’t reach LockedIn. Check your connection and try again."
         case .invalidOrigin, .unexpectedResponse: "Couldn’t open LockedIn right now. Try again in a moment."

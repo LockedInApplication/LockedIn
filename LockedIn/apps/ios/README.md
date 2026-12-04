@@ -6,7 +6,7 @@
 
 1. Open `LockedIn.xcodeproj` in Xcode 16 or later.
 2. If no iPhone is listed, install an iOS simulator runtime from **Xcode → Settings → Components**. Select the `LockedIn` scheme and an iPhone simulator, then press Run.
-3. Choose **Try a sample space** to open Together as Avery and Sam. Write a note, edit it, and then use **Profile → Exit sample space**. Nothing in this flow leaves the device.
+3. Choose **Try a sample space** to open Together as Avery and Sam. Try a note, then tap **Message Sam** or open **Inbox → Sam** and send a sample reply. Use **Profile → Exit sample space** to reset it. Nothing in this flow leaves the device.
 
 Logging in instead uses the existing public LockedIn site and needs a verified account. A first request may have to wait for the hosted API to wake. Use a controlled test account when verifying live behavior. The first build keeps sessions in memory; quitting the process requires logging in again. It does not transfer a session to Safari, so web links may ask you to log in there separately. A device install needs a development signing team; the bundle ID here is for development and is not registered for distribution by this work.
 
@@ -26,6 +26,15 @@ The Swift tests use synthetic inputs, not LockedIn accounts or a production serv
 ## What’s native today
 
 - Sign-in, the four-tab shell, Profile's signed-in identity and sign-out, and Together's note read/write flow.
-- Discover, Inbox, sign-up, recovery, settings, and Together’s Talk, Plans, Memories, and Our Week Together open the existing web pages while their native screens are built.
+- Inbox and text chat for existing Discover, direct-invite, and Together conversations, with earlier message history, reporting and contact blocking. Open the same thread from Together’s Message button.
+- Discover, invitation and Lock In actions, sign-up, recovery, settings, and features such as Together’s Talk, Plans, Memories, and Our Week Together remain on the web.
+
+## Test iPhone ↔ web messaging
+
+1. Install the new development build from Xcode on your iPhone. Sign in as one member of a pair of already-connected, verified test accounts.
+2. Sign in as the other member on the web, for example in a private browsing window. Open the same conversation in Inbox on both devices.
+3. Send a short test message on the iPhone and reply on the web. Leave the phone chat open for up to one foreground refresh interval (about 15 seconds), or pull down to refresh. Check that the reply appears in the same thread.
+
+The existing live API is used for signed-in tests. Use the offline sample for practice or controlled test accounts for block/report; those actions are real when signed in. No server deploy is required for this build. Native unread status, push notifications, attachments and rich plan cards are not part of this test.
 
 See the [foundation and parity roadmap](../../../docs/superpowers/specs/2026-12-04-lockedin-ios-foundation-design.md) for the build order.

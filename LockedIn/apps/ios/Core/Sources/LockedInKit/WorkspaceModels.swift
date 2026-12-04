@@ -19,6 +19,32 @@ public struct WorkspaceOverview: Decodable, Equatable, Sendable {
 
     public let user: Member
     public let relationship: Relationship?
+    let messaging: MessagingLink?
+    let directChats: [DirectThread]?
+
+    public var togetherChatID: UUID? { messaging?.enabled == true ? messaging?.conversationId : nil }
+
+    init(user: Member, relationship: Relationship?, messaging: MessagingLink? = nil, directChats: [DirectThread]? = nil) {
+        self.user = user
+        self.relationship = relationship
+        self.messaging = messaging
+        self.directChats = directChats
+    }
+
+    struct MessagingLink: Decodable, Equatable, Sendable {
+        let enabled: Bool
+        let conversationId: UUID?
+    }
+
+    struct DirectThread: Decodable, Equatable, Sendable {
+        let conversationId: UUID
+        let discoveryConnectionId: UUID?
+        let partner: ChatPartner
+    }
+}
+
+struct ChatPartner: Decodable, Equatable, Sendable {
+    let publicName: String
 }
 
 public struct HomeNotes: Decodable, Equatable, Sendable {
@@ -46,7 +72,7 @@ public struct HomeNotes: Decodable, Equatable, Sendable {
 }
 
 public enum LockedInError: Error, Equatable, Sendable {
-    case invalidOrigin, invalidNote, wrongCredentials, emailNotVerified, sessionExpired
+    case invalidOrigin, invalidNote, invalidMessage, invalidReport, wrongCredentials, emailNotVerified, sessionExpired
     case accountChanged, spaceUnavailable, connection, tooManyRequests, unexpectedResponse
 }
 

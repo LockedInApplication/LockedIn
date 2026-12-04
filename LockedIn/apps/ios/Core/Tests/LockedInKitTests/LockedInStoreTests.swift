@@ -106,6 +106,7 @@ private actor FixtureWorkspace: WorkspaceService {
     await fixture.denyNotes()
     await store.refresh()
     #expect(store.notes == nil)
+    #expect(store.overview?.relationship?.id == pairID)
     #expect(store.draft.isEmpty)
     #expect(!store.isEditingNote)
     await store.shareNote()

@@ -4,6 +4,7 @@ import Observation
 @MainActor @Observable public final class LockedInStore {
     public private(set) var overview: WorkspaceOverview?
     public private(set) var notes: HomeNotes?
+    public private(set) var inbox: InboxStore?
     public private(set) var error: LockedInError?
     public private(set) var notice: String?
     public private(set) var isEditingNote = false
@@ -55,6 +56,12 @@ import Observation
             let summary = try await checkedOverview(next)
             connection = next
             isSample = sample
+            if let messaging = service as? any InboxService {
+                inbox = InboxStore(service: messaging, ownerID: ownerID) { [weak self] failure in
+                    guard let self, self.connection?.id == next.id else { return }
+                    await self.handle(failure)
+                }
+            }
             await openOverview(summary, connection: next)
         } catch {
             self.error = (error as? LockedInError) ?? .unexpectedResponse
@@ -74,6 +81,7 @@ import Observation
         do {
             await openOverview(try await checkedOverview(connection), connection: connection)
         } catch {
+            guard self.connection?.id == connection.id else { return }
             notes = nil
             await handle(error)
         }
@@ -107,12 +115,14 @@ import Observation
         }
         do {
             let saved = try await connection.service.share(text, relationshipID: pair.id, ownerID: connection.ownerID)
+            guard self.connection?.id == connection.id else { return }
             guard saved.yours?.text == text else { throw LockedInError.unexpectedResponse }
             notes = saved
             clearDraft()
             notice = isSample ? "Saved in this sample space." : "Note shared with \(pair.partner.name)."
         } catch {
-            await handle(error)
+            guard self.connection?.id == connection.id else { return }
+            await handle(error, notesOnly: true)
         }
     }
 
@@ -131,6 +141,7 @@ import Observation
     }
 
     private func openOverview(_ summary: WorkspaceOverview, connection: Connection) async {
+        guard self.connection?.id == connection.id else { return }
         if overview?.relationship?.id != summary.relationship?.id || summary.relationship?.isMutuallyLockedIn != true {
             clearDraft()
             notice = nil
@@ -139,21 +150,26 @@ import Observation
         overview = summary
         guard let pair = summary.relationship, pair.isMutuallyLockedIn else { return }
         do {
-            notes = try await connection.service.notes(relationshipID: pair.id, ownerID: connection.ownerID)
+            let fetched = try await connection.service.notes(relationshipID: pair.id, ownerID: connection.ownerID)
+            guard self.connection?.id == connection.id else { return }
+            notes = fetched
         } catch {
+            guard self.connection?.id == connection.id else { return }
             notes = nil
-            await handle(error)
+            await handle(error, notesOnly: true)
         }
     }
 
-    private func handle(_ cause: any Error) async {
+    private func handle(_ cause: any Error, notesOnly: Bool = false) async {
         let failure = (cause as? LockedInError) ?? .unexpectedResponse
         error = failure
         switch failure {
         case .sessionExpired, .emailNotVerified, .accountChanged:
             await disconnect(signOutRemotely: false)
         case .spaceUnavailable:
-            if let member = overview?.user { overview = .init(user: member, relationship: nil) }
+            // Contact restrictions can deny notes without ending the relationship.
+            // Only an unavailable overview invalidates the checked relationship.
+            if !notesOnly, let member = overview?.user { overview = .init(user: member, relationship: nil) }
             notes = nil
             notice = nil
             clearDraft()
@@ -170,6 +186,8 @@ import Observation
     private func disconnect(signOutRemotely: Bool) async {
         let previous = connection
         connection = nil
+        inbox?.invalidate()
+        inbox = nil
         overview = nil
         notes = nil
         notice = nil

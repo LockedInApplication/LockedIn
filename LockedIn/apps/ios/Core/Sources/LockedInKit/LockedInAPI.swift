@@ -76,8 +76,10 @@ public struct LockedInAPI: WorkspaceService {
         "/api/journey/relationships/\(relationshipID.uuidString.lowercased())/home-notes"
     }
 
-    private func request(_ path: String, method: String = "GET", body: Data? = nil, ownerID: String? = nil, signingIn: Bool = false) async throws -> Data {
-        guard let url = URL(string: path, relativeTo: origin)?.absoluteURL else { throw LockedInError.invalidOrigin }
+    func request(_ path: String, method: String = "GET", body: Data? = nil, ownerID: String? = nil,
+                 ownerHeader: String = "X-Together-Owner", signingIn: Bool = false) async throws -> Data {
+        guard path.hasPrefix("/api/"), let url = URL(string: path, relativeTo: origin)?.absoluteURL,
+              url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port else { throw LockedInError.invalidOrigin }
         // The first request can have to wait for the web service and API to wake.
         let isOpening = signingIn || path == "/api/journey/overview"
         let timeout = isOpening ? Self.openingTimeout : Self.requestTimeout
@@ -89,7 +91,7 @@ public struct LockedInAPI: WorkspaceService {
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if method != "GET" { request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin") }
-        if let ownerID { request.setValue(ownerID, forHTTPHeaderField: "X-Together-Owner") }
+        if let ownerID { request.setValue(ownerID, forHTTPHeaderField: ownerHeader) }
 
         let (data, status): (Data, Int)
         do { (data, status) = try await send(request) }
@@ -108,7 +110,7 @@ public struct LockedInAPI: WorkspaceService {
         }
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
+    func decode<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
         do { return try JSONDecoder().decode(type, from: data) }
         catch { throw LockedInError.unexpectedResponse }
     }

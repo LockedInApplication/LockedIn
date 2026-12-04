@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TogetherView: View {
     @Bindable var store: LockedInStore
+    let onMessage: (InboxThread) -> Void
 
     var body: some View {
         WorkspacePage {
@@ -30,6 +31,14 @@ struct TogetherView: View {
             if let pair = store.overview?.relationship, pair.isMutuallyLockedIn {
                 hero(partner: pair.partner.name)
                 letter(partner: pair.partner.name)
+                if let chatID = store.overview?.togetherChatID, store.inbox?.canOpen(.shared(chatID)) == true {
+                    Button {
+                        onMessage(.init(id: .shared(chatID), partnerName: pair.partner.name, source: .together))
+                    } label: {
+                        Label("Message \(pair.partner.name)", systemImage: "bubble.left")
+                    }
+                    .buttonStyle(LockedInPrimary())
+                }
                 if !store.isSample { webDestinations }
             } else {
                 VStack(alignment: .leading, spacing: 12) {

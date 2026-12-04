@@ -26,6 +26,7 @@ import Observation
     private var unavailableThreads = Set<ChatKey>()
     private let service: any InboxService
     private let ownerID: String
+    private let onContactBlocked: @MainActor () -> Void
     private let onSessionEnded: @MainActor (LockedInError) async -> Void
     @ObservationIgnored private var listTicket: UUID?
     @ObservationIgnored private var chatTicket: UUID?
@@ -53,9 +54,11 @@ import Observation
         let id = UUID()
     }
 
-    init(service: any InboxService, ownerID: String, onSessionEnded: @escaping @MainActor (LockedInError) async -> Void = { _ in }) {
+    init(service: any InboxService, ownerID: String, onContactBlocked: @escaping @MainActor () -> Void = {},
+         onSessionEnded: @escaping @MainActor (LockedInError) async -> Void = { _ in }) {
         self.service = service
         self.ownerID = ownerID
+        self.onContactBlocked = onContactBlocked
         self.onSessionEnded = onSessionEnded
     }
 
@@ -151,6 +154,8 @@ import Observation
         guard canUseChat else { return }
         await withChat(.safety) { thread, ticket in
             try await service.block(thread.id, ownerID: ownerID)
+            // A confirmed account-level restriction outlives the chat view.
+            if isValid { onContactBlocked() }
             guard isCurrent(ticket) else { return }
             removeFromInbox(thread.id)
             closeThread()

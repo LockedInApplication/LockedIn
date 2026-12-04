@@ -8,6 +8,7 @@
 2. If no iPhone is listed, install an iOS simulator runtime from **Xcode → Settings → Components**. Select the `LockedIn` scheme and an iPhone simulator, then press Run.
 3. Choose **Try a sample space** to open Together as Avery and Sam. Try a note, then tap **Message Sam** or open **Inbox → Sam** and send a sample reply. Use **Profile → Exit sample space** to reset it. Nothing in this flow leaves the device.
 4. Choose **Try a sample invite** on the sign-in screen to practice from the beginning. Invite Sam, simulate Sam accepting, open Sam in Inbox, and ask to lock in. Together stays closed until you also simulate Sam choosing Lock In.
+5. In **Try a sample space**, tap **Next up** or **Together → Plans**. Open **Coffee and a walk**, tap **Mark complete**, and check **Past plans**. The sample resets when you exit it and never changes a real plan.
 
 Logging in instead uses the existing public LockedIn site and needs a verified account. A first request may have to wait for the hosted API to wake. Use a controlled test account when verifying live behavior. The first build keeps sessions in memory; quitting the process requires logging in again. It does not transfer a session to Safari, so web links may ask you to log in there separately. A device install needs a development signing team; the bundle ID here is for development and is not registered for distribution by this work.
 
@@ -29,8 +30,15 @@ The Swift tests use synthetic inputs, not LockedIn accounts or a production serv
 - Sign-in, the four-tab shell, Profile's signed-in identity and sign-out, and Together's note read/write flow.
 - Inbox and text chat for existing Discover, direct-invite, and Together conversations, with earlier message history, reporting and contact blocking. Open the same thread from Together’s Message button.
 - Outgoing private invitations from Inbox or the empty Together screen, with a native share link. Accept the invitation on the web, then use the same chat on both platforms. The direct chat supports requesting, withdrawing, accepting or passing on Lock In.
+- Together’s next upcoming agreed plan, native Plans list and details, and **Mark complete**. The web and iPhone use the same plans and completion window; changes are checked against the server before displaying completion.
 - To add context to a report, tap the ellipsis next to a received message and choose **Other**. **Cancel** discards the explanation without submitting; **Send report** submits it with the selected message.
-- Discover browsing and Discover-origin Lock In, invitation management and accepting email invites, sign-up, recovery, settings, and features such as Together’s Talk, Plans, Memories, and Our Week Together remain on the web.
+- Discover browsing and Discover-origin Lock In, invitation management and accepting email invites, sign-up, recovery, settings, plan creation and editing, and Together’s Talk, Memories, and Our Week Together remain on the web.
+
+## Test native Plans across iPhone and web
+
+1. Use a locked-in pair of test accounts. On the web, create and accept a shared plan without a date, or use one whose scheduled day has started.
+2. On iPhone, open **Together → Plans** or **Next up**. Select the plan and verify its title, date and note. A future-dated plan stays visible but cannot be completed early.
+3. Tap **Mark complete**. Verify the detail says **Completed**, the plan is in **Past plans**, and the other account sees the same completed record after refreshing Plans on the web.
 
 ## Test an invite and Lock In across iPhone and web
 

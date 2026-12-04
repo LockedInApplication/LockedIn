@@ -23,20 +23,51 @@ public struct WorkspaceOverview: Decodable, Equatable, Sendable {
     let directChats: [DirectThread]?
     let canInviteToChat: Bool?
     let lockIn: DirectLockInState?
+    let simplePlans: [TogetherPlan]?
 
     public var togetherChatID: UUID? { messaging?.enabled == true ? messaging?.conversationId : nil }
     var allowsDirectInvite: Bool {
         messaging?.enabled == true && canInviteToChat == true && relationship?.isMutuallyLockedIn != true
     }
 
+    var withoutPlans: Self {
+        .init(user: user, relationship: relationship, messaging: messaging, directChats: directChats,
+              canInviteToChat: canInviteToChat, lockIn: lockIn)
+    }
+
     init(user: Member, relationship: Relationship?, messaging: MessagingLink? = nil,
-         directChats: [DirectThread]? = nil, canInviteToChat: Bool? = nil, lockIn: DirectLockInState? = nil) {
+         directChats: [DirectThread]? = nil, canInviteToChat: Bool? = nil, lockIn: DirectLockInState? = nil,
+         simplePlans: [TogetherPlan]? = nil) {
         self.user = user
         self.relationship = relationship
         self.messaging = messaging
         self.directChats = directChats
         self.canInviteToChat = canInviteToChat
         self.lockIn = lockIn
+        self.simplePlans = simplePlans
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case user, relationship, messaging, directChats, canInviteToChat, lockIn, simplePlans
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        user = try fields.decode(Member.self, forKey: .user)
+        relationship = try fields.decodeIfPresent(Relationship.self, forKey: .relationship)
+        messaging = try fields.decodeIfPresent(MessagingLink.self, forKey: .messaging)
+        directChats = try fields.decodeIfPresent([DirectThread].self, forKey: .directChats)
+        canInviteToChat = try fields.decodeIfPresent(Bool.self, forKey: .canInviteToChat)
+        lockIn = try fields.decodeIfPresent(DirectLockInState.self, forKey: .lockIn)
+        // Keep the rest of the workspace available if the plans feed is absent,
+        // blocked, or contains an unrecognized record. Only [] means empty.
+        if relationship?.isMutuallyLockedIn == true,
+           let decoded = try? fields.decode([TogetherPlan].self, forKey: .simplePlans),
+           Set(decoded.map(\.id)).count == decoded.count {
+            simplePlans = decoded
+        } else {
+            simplePlans = nil
+        }
     }
 
     struct MessagingLink: Decodable, Equatable, Sendable {
@@ -82,7 +113,7 @@ public struct HomeNotes: Decodable, Equatable, Sendable {
 public enum LockedInError: Error, Equatable, Sendable {
     case invalidOrigin, invalidNote, invalidMessage, invalidReport, wrongCredentials, emailNotVerified, sessionExpired
     case accountChanged, spaceUnavailable, connection, tooManyRequests, unexpectedResponse
-    case invalidInviteEmail, inviteUnavailable, lockInChanged
+    case invalidInviteEmail, inviteUnavailable, lockInChanged, planChanged, planNotReady
 }
 
 public enum NoteText {

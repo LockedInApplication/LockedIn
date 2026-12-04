@@ -4,6 +4,9 @@ import Observation
 @MainActor @Observable public final class LockedInStore {
     public private(set) var overview: WorkspaceOverview?
     public private(set) var notes: HomeNotes?
+    public private(set) var plans: [TogetherPlan]?
+    public private(set) var completingPlanID: UUID?
+    public private(set) var planIssue: PlanIssue?
     public private(set) var inbox: InboxStore?
     public private(set) var error: LockedInError?
     public private(set) var notice: String?
@@ -22,6 +25,20 @@ import Observation
     private let makeLiveService: @MainActor () throws -> any WorkspaceService
     private var connection: Connection?
     @ObservationIgnored private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var plansEpoch = UUID()
+    @ObservationIgnored private var planAttempt: PlanAttempt?
+
+    public struct PlanIssue: Equatable, Sendable {
+        public let id: UUID
+        public let error: LockedInError
+    }
+
+    private struct PlanAttempt {
+        let id: UUID
+        let version: Int
+        let relationshipID: UUID
+        let requestID = UUID()
+    }
 
     private struct Connection {
         let id = UUID()
@@ -58,6 +75,7 @@ import Observation
     }
 
     private func enter(makeService: @MainActor () throws -> any WorkspaceService, email: String, password: String, sample: Bool) async {
+        let epoch = plansEpoch
         isBusy = true
         error = nil
         defer { finishOperation() }
@@ -71,12 +89,17 @@ import Observation
             connection = next
             isSample = sample
             if let messaging = service as? any InboxService {
-                inbox = InboxStore(service: messaging, ownerID: ownerID) { [weak self] failure in
+                inbox = InboxStore(service: messaging, ownerID: ownerID, onContactBlocked: { [weak self] in
+                    guard let self, self.connection?.id == next.id else { return }
+                    // Blocking is account-wide: a separate chat can represent
+                    // the same contact. Only a new overview can restore Plans.
+                    self.hidePlans()
+                }) { [weak self] failure in
                     guard let self, self.connection?.id == next.id else { return }
                     await self.handle(failure)
                 }
             }
-            await openOverview(summary, connection: next)
+            await openOverview(summary, connection: next, plansEpoch: epoch)
         } catch {
             self.error = (error as? LockedInError) ?? .unexpectedResponse
             await opening?.discardSession()
@@ -89,17 +112,19 @@ import Observation
             await withCheckedContinuation { idleWaiters.append($0) }
         }
         guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
+        let epoch = plansEpoch
         isBusy = true
         error = nil
         defer { finishOperation() }
         do {
             let summary = try await checkedOverview(connection)
             guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
-            await openOverview(summary, connection: connection)
+            await openOverview(summary, connection: connection, plansEpoch: epoch)
             return !Task.isCancelled && self.connection?.id == connection.id
         } catch {
             guard !Task.isCancelled, self.connection?.id == connection.id else { return false }
             notes = nil
+            plans = nil
             await handle(error)
             return false
         }
@@ -111,6 +136,84 @@ import Observation
         // longer includes Lock In for a denied chat.
         return overview?.relationship?.isMutuallyLockedIn == true && overview?.togetherChatID == id &&
             overview?.lockIn == .locked
+    }
+
+    public func canCompletePlan(_ id: UUID, version: Int, in relationshipID: UUID, at time: Date) -> Bool {
+        !isBusy && overview?.relationship?.id == relationshipID && overview?.relationship?.isMutuallyLockedIn == true &&
+            connection?.service is any TogetherPlanService &&
+            plans?.first(where: { $0.id == id && $0.version == version })?.canComplete(at: time) == true
+    }
+
+    public func hidePlans() {
+        plansEpoch = UUID()
+        plans = nil
+        planIssue = nil
+    }
+
+    public func completePlan(_ id: UUID, version: Int, in relationshipID: UUID) async {
+        guard !Task.isCancelled, canCompletePlan(id, version: version, in: relationshipID, at: .now),
+              let connection, let service = connection.service as? any TogetherPlanService else { return }
+        let epoch = plansEpoch
+        if planAttempt?.id != id || planAttempt?.version != version || planAttempt?.relationshipID != relationshipID {
+            planAttempt = .init(id: id, version: version, relationshipID: relationshipID)
+        }
+        guard let attempt = planAttempt else { return }
+        isBusy = true
+        completingPlanID = id
+        planIssue = nil
+        defer {
+            completingPlanID = nil
+            finishOperation()
+        }
+        do {
+            try await service.markPlanComplete(id, version: version, relationshipID: relationshipID, ownerID: connection.ownerID,
+                                               requestID: attempt.requestID)
+            guard isCurrentPlanAccess(connection, epoch: epoch) else { return }
+            try await refreshPlanSnapshot(connection, epoch: epoch)
+            guard isCurrentPlanAccess(connection, epoch: epoch), overview?.relationship?.id == relationshipID,
+                  planIssue?.id != id, let plans else { return }
+            let current = plans.first { $0.id == id }
+            if current?.status != .done || (current?.version ?? 0) <= version {
+                // The acknowledgement only contains an ID. Do not invent the
+                // new status, or retry with a new ID after a lost response.
+                planIssue = .init(id: id, error: current?.version == version ? .unexpectedResponse : .planChanged)
+            } else {
+                planAttempt = nil
+            }
+        } catch {
+            await handlePlanFailure(error, id: id, connection: connection, epoch: epoch)
+        }
+    }
+
+    private func isCurrentPlanAccess(_ connection: Connection, epoch: UUID) -> Bool {
+        !Task.isCancelled && self.connection?.id == connection.id && plansEpoch == epoch
+    }
+
+    private func refreshPlanSnapshot(_ connection: Connection, epoch: UUID) async throws {
+        let summary = try await checkedOverview(connection)
+        guard isCurrentPlanAccess(connection, epoch: epoch) else { return }
+        applyOverview(summary, plansEpoch: epoch)
+    }
+
+    private func handlePlanFailure(_ cause: any Error, id: UUID, connection: Connection, epoch: UUID) async {
+        guard self.connection?.id == connection.id else { return }
+        let failure = (cause as? LockedInError) ?? .unexpectedResponse
+        if failure.endsSession { await handle(failure); return }
+        guard isCurrentPlanAccess(connection, epoch: epoch) else { return }
+        planIssue = .init(id: id, error: failure)
+        if failure == .spaceUnavailable {
+            plans = nil
+            planAttempt = nil
+        } else if failure == .planChanged || failure == .planNotReady {
+            planAttempt = nil
+            do {
+                try await refreshPlanSnapshot(connection, epoch: epoch)
+            } catch {
+                guard self.connection?.id == connection.id else { return }
+                if let freshError = error as? LockedInError, freshError.endsSession { await handle(freshError) }
+                else if isCurrentPlanAccess(connection, epoch: epoch) { plans = nil }
+            }
+        }
     }
 
     public func beginInvite() {
@@ -209,15 +312,41 @@ import Observation
         return summary
     }
 
-    private func openOverview(_ summary: WorkspaceOverview, connection: Connection) async {
-        guard self.connection?.id == connection.id else { return }
+    private func applyOverview(_ summary: WorkspaceOverview, plansEpoch epoch: UUID) {
         if overview?.relationship?.id != summary.relationship?.id || summary.relationship?.isMutuallyLockedIn != true {
             clearDraft()
             notice = nil
             notes = nil
+            planAttempt = nil
+            planIssue = nil
         }
-        overview = summary
+        // Keep the plan payload only in the snapshot we can clear when covered.
+        overview = summary.withoutPlans
         if !summary.allowsDirectInvite { cancelInvite() }
+        if epoch == plansEpoch {
+            let snapshot = summary.relationship?.isMutuallyLockedIn == true ? summary.simplePlans : nil
+            if let attempt = planAttempt, let received = snapshot?.first(where: { $0.id == attempt.id }),
+               received.status == .done, received.version <= attempt.version {
+                // A DONE record must have advanced past the submitted revision.
+                // Keep the request ID so a later coherent read can resolve it.
+                plans = snapshot?.filter { $0.id != received.id }
+                planIssue = .init(id: received.id, error: .unexpectedResponse)
+                return
+            }
+            plans = snapshot
+            if let attempt = planAttempt, let plans,
+               !plans.contains(where: { $0.id == attempt.id && $0.version == attempt.version && $0.status == .accepted }) {
+                planAttempt = nil
+            }
+            if let issue = planIssue, plans?.contains(where: { $0.id == issue.id && $0.status == .done }) == true {
+                planIssue = nil
+            }
+        }
+    }
+
+    private func openOverview(_ summary: WorkspaceOverview, connection: Connection, plansEpoch: UUID) async {
+        guard self.connection?.id == connection.id else { return }
+        applyOverview(summary, plansEpoch: plansEpoch)
         guard let pair = summary.relationship, pair.isMutuallyLockedIn else { return }
         do {
             let fetched = try await connection.service.notes(relationshipID: pair.id, ownerID: connection.ownerID)
@@ -239,7 +368,10 @@ import Observation
         case .spaceUnavailable:
             // Contact restrictions can deny notes without ending the relationship.
             // Only an unavailable overview invalidates the checked relationship.
-            if !notesOnly, let member = overview?.user { overview = .init(user: member, relationship: nil) }
+            hidePlans()
+            if !notesOnly, let member = overview?.user {
+                applyOverview(.init(user: member, relationship: nil), plansEpoch: plansEpoch)
+            }
             notes = nil
             notice = nil
             clearDraft()
@@ -264,6 +396,8 @@ import Observation
         isSample = false
         cancelInvite()
         clearDraft()
+        hidePlans()
+        planAttempt = nil
         if signOutRemotely { await previous?.service.close() }
         else { await previous?.service.discardSession() }
     }

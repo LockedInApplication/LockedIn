@@ -1,6 +1,6 @@
 import Foundation
 
-actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, DirectLockInService {
+actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, DirectLockInService, TogetherPlanService {
     private enum Stage: Equatable {
         case uninvited, invited, chatting(DirectLockInState), together
     }
@@ -14,6 +14,8 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
     private let invitationPractice: Bool
     private var stage: Stage
     private var receipts: [UUID: ChatMessage] = [:]
+    private var planReceipts: [UUID: (id: UUID, version: Int)] = [:]
+    private var plans: [TogetherPlan]
     private var transcript: [ChatMessage] = [
         .init(id: UUID(), sequence: "1", author: .partner, text: "Still up for a walk this weekend?", createdAt: "2026-12-04T16:05:00Z"),
     ]
@@ -21,6 +23,16 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
     init(startWithInvite: Bool = false) {
         invitationPractice = startWithInvite
         stage = startWithInvite ? .uninvited : .together
+        let today = Date.now
+        plans = [
+            .init(id: UUID(uuidString: "52f88e54-0cd7-4638-bfbc-bb74c701014c")!, title: "Coffee and a walk",
+                  note: "Meet at the corner café, then take the long way home.", day: TogetherPlanOrdering.dayKey(today, timeZone: .current),
+                  completionOpensAt: Calendar.current.startOfDay(for: today), status: .accepted, version: 2,
+                  yours: false, proposerName: "Sam", resolvedBy: nil),
+            .init(id: UUID(uuidString: "a4359572-7de9-4547-95fc-327ecfa71d05")!, title: "Try a new dinner spot",
+                  note: nil, day: nil, completionOpensAt: nil, status: .accepted, version: 2,
+                  yours: true, proposerName: "Avery", resolvedBy: nil),
+        ]
     }
 
     private var hasChat: Bool {
@@ -37,7 +49,24 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
               relationship: stage == .together ? .init(id: pair, isMutuallyLockedIn: true, partner: .init(name: "Sam")) : nil,
               messaging: .init(enabled: true, conversationId: stage == .together && hasChat ? chatID : nil),
               canInviteToChat: stage == .uninvited || stage == .invited,
-              lockIn: invitationPractice && stage == .together && hasChat ? .locked : nil)
+              lockIn: invitationPractice && stage == .together && hasChat ? .locked : nil,
+              simplePlans: stage == .together && !blocked ? plans : nil)
+    }
+
+    func markPlanComplete(_ id: UUID, version: Int, relationshipID: UUID, ownerID: String, requestID: UUID) async throws {
+        guard ownerID == owner else { throw LockedInError.accountChanged }
+        guard relationshipID == pair, stage == .together, !blocked,
+              let index = plans.firstIndex(where: { $0.id == id }) else { throw LockedInError.spaceUnavailable }
+        if let prior = planReceipts[requestID] {
+            guard prior.id == id, prior.version == version else { throw LockedInError.planChanged }
+            return
+        }
+        let plan = plans[index]
+        guard plan.version == version, plan.status == .accepted else { throw LockedInError.planChanged }
+        guard plan.canComplete(at: .now) else { throw LockedInError.planNotReady }
+        plans[index] = .init(id: id, title: plan.title, note: plan.note, day: plan.day, completionOpensAt: plan.completionOpensAt,
+                             status: .done, version: version + 1, yours: plan.yours, proposerName: plan.proposerName, resolvedBy: "You")
+        planReceipts[requestID] = (id, version)
     }
 
     func createDirectInvite(email: String, ownerID: String) async throws -> DirectInviteReceipt {
@@ -135,6 +164,8 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
         yours = nil
         blocked = true
         receipts = [:]
+        planReceipts = [:]
+        plans = []
         transcript = []
     }
 }

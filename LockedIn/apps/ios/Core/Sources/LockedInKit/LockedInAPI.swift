@@ -1,8 +1,8 @@
 import Foundation
 
-public struct LockedInAPI: WorkspaceService, DirectInviteService {
+public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanService {
     typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
-    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn }
+    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn, roadmapPlan }
 
     private static let openingTimeout: TimeInterval = 90
     private static let requestTimeout: TimeInterval = 15
@@ -82,6 +82,15 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService {
         try await decode(HomeNotes.self, data: request(notesPath(relationshipID), ownerID: ownerID))
     }
 
+    func markPlanComplete(_ id: UUID, version: Int, relationshipID: UUID, ownerID: String, requestID: UUID) async throws {
+        guard (1...2_000_000_000).contains(version) else { throw LockedInError.planChanged }
+        let command = PlanCompletion(version: version, requestId: requestID.uuidString.lowercased())
+        let path = "/api/journey/relationships/\(relationshipID.uuidString.lowercased())/plans/\(id.uuidString.lowercased())"
+        let data = try await request(path, method: "POST", body: JSONEncoder().encode(command), ownerID: ownerID,
+                                     ownerHeader: "X-Roadmap-Owner", purpose: .roadmapPlan)
+        guard try decode(PlanReceipt.self, data: data).id == id else { throw LockedInError.unexpectedResponse }
+    }
+
     public func share(_ text: String, relationshipID: UUID, ownerID: String) async throws -> HomeNotes {
         guard let trimmed = NoteText.normalized(text) else { throw LockedInError.invalidNote }
         let body = try JSONEncoder().encode(["text": trimmed])
@@ -136,6 +145,17 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService {
            problem?.error == "You can’t lock in from this chat right now." {
             throw LockedInError.lockInChanged
         }
+        if purpose == .roadmapPlan, status == 409 {
+            switch problem?.error {
+            case "This plan changed. Review the latest version before replying.",
+                 "That action isn’t available for this plan.",
+                 "This request was already used for a different change.":
+                throw LockedInError.planChanged
+            case "You can mark this plan done once its scheduled day starts.":
+                throw LockedInError.planNotReady
+            default: break
+            }
+        }
         switch status {
         case 401: throw signingIn ? LockedInError.wrongCredentials : .sessionExpired
         case 403, 404: throw LockedInError.spaceUnavailable
@@ -160,6 +180,12 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService {
 
     private struct InviteReply: Decodable { let token: String }
     private struct ErrorReply: Decodable { let code: String?; let error: String? }
+    private struct PlanCompletion: Encodable {
+        let action = "done"
+        let version: Int
+        let requestId: String
+    }
+    private struct PlanReceipt: Decodable { let id: UUID }
 }
 
 // JSON endpoints never need to redirect. Never forward credentials or cookies to another URL.

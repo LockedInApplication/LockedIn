@@ -5,8 +5,30 @@ struct TogetherView: View {
     @Bindable var store: LockedInStore
     let onInbox: () -> Void
     let onMessage: (InboxThread) -> Void
+    @State private var planPath: [TogetherPlanRoute] = []
+
+    private var planSpace: UUID? {
+        guard let pair = store.overview?.relationship, pair.isMutuallyLockedIn else { return nil }
+        return pair.id
+    }
 
     var body: some View {
+        NavigationStack(path: $planPath) {
+            home
+                .navigationTitle("Together")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: TogetherPlanRoute.self) { route in
+                    switch route {
+                    case .list(let id): PlansView(store: store, relationshipID: id)
+                    case .detail(let relationshipID, let planID):
+                        PlanDetailView(store: store, relationshipID: relationshipID, planID: planID)
+                    }
+                }
+        }
+        .onChange(of: planSpace) { _, _ in planPath.removeAll() }
+    }
+
+    private var home: some View {
         WorkspacePage {
             HStack {
                 LockedInWordmark()
@@ -40,7 +62,14 @@ struct TogetherView: View {
                     }
                     .buttonStyle(LockedInPrimary())
                 }
-                if !store.isSample { webDestinations }
+                if let plans = store.plans, !plans.isEmpty {
+                    TimelineView(.everyMinute) { clock in
+                        if let next = TogetherPlanOrdering.nextUp(in: plans, now: clock.date) {
+                            nextUp(next, relationshipID: pair.id)
+                        }
+                    }
+                }
+                spaceDestinations(relationshipID: pair.id)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("A space for two.")
@@ -156,34 +185,62 @@ struct TogetherView: View {
             .disabled(store.isBusy)
     }
 
-    private var webDestinations: some View {
+    private func nextUp(_ plan: TogetherPlan, relationshipID: UUID) -> some View {
+        NavigationLink(value: TogetherPlanRoute.detail(relationshipID: relationshipID, planID: plan.id)) {
+            HStack(spacing: 14) {
+                Image(systemName: "calendar").font(.title3).foregroundStyle(LockedInTheme.accent).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("NEXT UP").font(.caption2.weight(.bold)).tracking(2).foregroundStyle(LockedInTheme.accent)
+                    Text(verbatim: plan.title).font(.headline)
+                    Text(plan.calendarCopy).font(.footnote).foregroundStyle(LockedInTheme.muted)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+            }
+            .lockedInCard()
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func spaceDestinations(relationshipID: UUID) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text("Your space").font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
-            Text("These open in LockedIn on the web.").font(.footnote).foregroundStyle(LockedInTheme.muted)
-            destination("Talk", subtitle: "Topics, check-ins, and Atlas", icon: "bubble.left.and.bubble.right", view: "talk")
-            destination("Plans", subtitle: "Things you’ve agreed to do", icon: "calendar", view: "roadmap")
-            destination("Memories", subtitle: "Photos, envelopes, and stories", icon: "photo.on.rectangle", view: "memories")
-            destination("Our Week Together", subtitle: "A private look back", icon: "calendar.badge.clock", view: "our-week")
+            if !store.isSample {
+                destination("Talk", subtitle: "Topics, check-ins, and Atlas", icon: "bubble.left.and.bubble.right", view: "talk")
+            }
+            NavigationLink(value: TogetherPlanRoute.list(relationshipID)) {
+                destinationRow("Plans", subtitle: "Things you’ve agreed to do", icon: "calendar", indicator: "chevron.right")
+            }
+            .buttonStyle(.plain)
+            if !store.isSample {
+                destination("Memories", subtitle: "Photos, envelopes, and stories", icon: "photo.on.rectangle", view: "memories")
+                destination("Our Week Together", subtitle: "A private look back", icon: "calendar.badge.clock", view: "our-week")
+            }
         }
     }
 
     private func destination(_ title: String, subtitle: String, icon: String, view: String) -> some View {
         Link(destination: LockedInSite.page("/journey?view=\(view)")) {
-            HStack(spacing: 13) {
-                Image(systemName: icon)
-                    .frame(width: 40, height: 40)
-                    .background(LockedInTheme.blush, in: .circle)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundStyle(LockedInTheme.ink)
-                    Text(subtitle).font(.subheadline).foregroundStyle(LockedInTheme.muted)
-                }
-                Spacer(minLength: 6)
-                Image(systemName: "arrow.up.right").font(.caption).accessibilityHidden(true)
-            }
-            .frame(minHeight: 50)
-            .contentShape(Rectangle())
+            destinationRow(title, subtitle: subtitle, icon: icon, indicator: "arrow.up.right")
         }
         .accessibilityHint("Opens on the web")
+    }
+
+    private func destinationRow(_ title: String, subtitle: String, icon: String, indicator: String) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon)
+                .frame(width: 40, height: 40)
+                .background(LockedInTheme.blush, in: .circle)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline).foregroundStyle(LockedInTheme.ink)
+                Text(subtitle).font(.subheadline).foregroundStyle(LockedInTheme.muted)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: indicator).font(.caption).accessibilityHidden(true)
+        }
+        .frame(minHeight: 50)
+        .contentShape(Rectangle())
     }
 }

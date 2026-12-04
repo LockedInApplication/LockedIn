@@ -6,7 +6,16 @@ struct WorkspaceRoot: View {
     @Environment(\.scenePhase) private var phase
     @State private var needsRecheck = false
 
-    private var covered: Bool { store.overview != nil && (phase != .active || needsRecheck) }
+    private struct RecheckKey: Equatable {
+        let phase: ScenePhase
+        let owner: String?
+        let waitingForSignIn: Bool
+    }
+
+    private var covered: Bool { needsRecheck || (store.overview != nil && phase != .active) }
+    private var recheckKey: RecheckKey {
+        .init(phase: phase, owner: store.overview?.user.id, waitingForSignIn: store.overview == nil && store.isBusy)
+    }
 
     var body: some View {
         Group {
@@ -31,17 +40,17 @@ struct WorkspaceRoot: View {
             }
         }
         .onChange(of: phase) { _, next in
-            if next != .active, store.overview != nil {
+            if next != .active {
                 needsRecheck = true
                 store.cancelInvite()
+                store.hidePlans()
                 store.inbox?.hidePrivateContent()
             }
         }
-        .task(id: phase) {
-            if phase == .active, needsRecheck {
-                await store.refresh()
-                if !Task.isCancelled { needsRecheck = false }
-            }
+        .task(id: recheckKey) {
+            guard phase == .active, needsRecheck, !recheckKey.waitingForSignIn else { return }
+            if store.overview != nil { await store.refresh() }
+            if !Task.isCancelled { needsRecheck = false }
         }
     }
 }
@@ -366,6 +375,8 @@ extension LockedInError {
         case .invalidInviteEmail: "Enter a valid email address other than your own."
         case .inviteUnavailable: "A new invitation can’t be sent right now."
         case .lockInChanged: "This Lock In request changed. Refresh the chat before trying again."
+        case .planChanged: "This plan changed. Check the latest details before trying again."
+        case .planNotReady: "You can mark this complete when its scheduled day starts."
         case .tooManyRequests: "Give it a moment, then try again."
         case .connection: "Couldn’t reach LockedIn. Check your connection and try again."
         case .invalidOrigin, .unexpectedResponse: "Couldn’t open LockedIn right now. Try again in a moment."

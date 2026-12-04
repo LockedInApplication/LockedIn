@@ -1,0 +1,133 @@
+import Foundation
+
+public struct LockedInAPI: WorkspaceService {
+    typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
+
+    private static let openingTimeout: TimeInterval = 90
+    private static let requestTimeout: TimeInterval = 15
+    private let origin: URL
+    private let send: Load
+    private let discard: @Sendable () -> Void
+
+    public init(origin: URL) throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpShouldSetCookies = true
+        config.httpCookieAcceptPolicy = .onlyFromMainDocumentDomain
+        config.timeoutIntervalForRequest = Self.openingTimeout
+        config.timeoutIntervalForResource = Self.openingTimeout + 10
+        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+        do {
+            try self.init(origin: origin, send: { request in
+                let (data, response) = try await session.data(for: request)
+                guard let response = response as? HTTPURLResponse else { throw LockedInError.unexpectedResponse }
+                return (data, response.statusCode)
+            }, discard: { session.invalidateAndCancel() })
+        } catch {
+            session.invalidateAndCancel()
+            throw error
+        }
+    }
+
+    init(origin: URL, send: @escaping Load, discard: @escaping @Sendable () -> Void = {}) throws {
+        guard var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", let host = parts.host, !host.isEmpty,
+              parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
+              parts.path.isEmpty || parts.path == "/" else { throw LockedInError.invalidOrigin }
+        parts.path = ""
+        guard let root = parts.url else { throw LockedInError.invalidOrigin }
+        self.origin = root
+        self.send = send
+        self.discard = discard
+    }
+
+    public func signIn(email: String, password: String) async throws -> String {
+        let body = try JSONEncoder().encode(["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password])
+        let payload = try await request("/api/auth/sign-in/email", method: "POST", body: body, signingIn: true)
+        let response = try decode(SignInReply.self, data: payload)
+        guard response.user.emailVerified else { throw LockedInError.emailNotVerified }
+        guard !response.user.id.isEmpty else { throw LockedInError.unexpectedResponse }
+        return response.user.id
+    }
+
+    public func overview() async throws -> WorkspaceOverview {
+        try await decode(WorkspaceOverview.self, data: request("/api/journey/overview"))
+    }
+
+    public func notes(relationshipID: UUID, ownerID: String) async throws -> HomeNotes {
+        try await decode(HomeNotes.self, data: request(notesPath(relationshipID), ownerID: ownerID))
+    }
+
+    public func share(_ text: String, relationshipID: UUID, ownerID: String) async throws -> HomeNotes {
+        guard let trimmed = NoteText.normalized(text) else { throw LockedInError.invalidNote }
+        let body = try JSONEncoder().encode(["text": trimmed])
+        return try await decode(HomeNotes.self, data: request(notesPath(relationshipID), method: "PUT", body: body, ownerID: ownerID))
+    }
+
+    public func close() async {
+        defer { discard() }
+        _ = try? await request("/api/auth/sign-out", method: "POST", body: Data("{}".utf8))
+    }
+
+    public func discardSession() async { discard() }
+
+    private func notesPath(_ relationshipID: UUID) -> String {
+        "/api/journey/relationships/\(relationshipID.uuidString.lowercased())/home-notes"
+    }
+
+    private func request(_ path: String, method: String = "GET", body: Data? = nil, ownerID: String? = nil, signingIn: Bool = false) async throws -> Data {
+        guard let url = URL(string: path, relativeTo: origin)?.absoluteURL else { throw LockedInError.invalidOrigin }
+        // The first request can have to wait for the web service and API to wake.
+        let isOpening = signingIn || path == "/api/journey/overview"
+        let timeout = isOpening ? Self.openingTimeout : Self.requestTimeout
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        request.mainDocumentURL = origin
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if method != "GET" { request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin") }
+        if let ownerID { request.setValue(ownerID, forHTTPHeaderField: "X-Together-Owner") }
+
+        let (data, status): (Data, Int)
+        do { (data, status) = try await send(request) }
+        catch let error as LockedInError { throw error }
+        catch { throw LockedInError.connection }
+
+        if (200..<300).contains(status) { return data }
+        let code = (try? JSONDecoder().decode(ErrorReply.self, from: data))?.code
+        if code == "EMAIL_NOT_VERIFIED" { throw LockedInError.emailNotVerified }
+        switch status {
+        case 401: throw signingIn ? LockedInError.wrongCredentials : .sessionExpired
+        case 403, 404: throw LockedInError.spaceUnavailable
+        case 409: throw LockedInError.accountChanged
+        case 429: throw LockedInError.tooManyRequests
+        default: throw LockedInError.unexpectedResponse
+        }
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
+        do { return try JSONDecoder().decode(type, from: data) }
+        catch { throw LockedInError.unexpectedResponse }
+    }
+
+    private struct SignInReply: Decodable {
+        struct User: Decodable {
+            let id: String
+            let emailVerified: Bool
+        }
+        let user: User
+    }
+
+    private struct ErrorReply: Decodable { let code: String? }
+}
+
+// JSON endpoints never need to redirect. Never forward credentials or cookies to another URL.
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}

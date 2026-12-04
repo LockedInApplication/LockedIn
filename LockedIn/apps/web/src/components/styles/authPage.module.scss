@@ -24,7 +24,7 @@
   align-items: end;
   height: 100dvh;
   padding: clamp(2rem, 5vw, 5rem);
-  color: white;
+  color: var(--love-letter);
   background: linear-gradient(180deg, transparent 40%, #090e16ed 100%),
     #16191c url("/home/blue-hour-1024.webp") 54% center / cover no-repeat;
 }
@@ -37,4 +37,14 @@
   .authFormContainer { align-items: start; }
   .editorial { display: none; }
   .authToast { top: 16px; }
+}
+.privacyLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  margin-block-start: .4rem;
+  color: var(--action);
+  font-size: .875rem;
+  font-weight: 650;
+  text-underline-offset: .22em;
 }

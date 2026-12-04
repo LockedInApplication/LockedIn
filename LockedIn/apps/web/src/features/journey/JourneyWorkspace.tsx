@@ -4,7 +4,6 @@ import { RoadmapView } from "@/features/roadmap";
 import EmptyWorkspace from "@/features/journey/components/EmptyWorkspace";
 import { InvitationReview, InvitationManager } from "@/features/invitations";
 import MemberChrome from "./components/MemberChrome";
-import ProfileAvatar from "@/features/profile/ProfileAvatar";
 import WorkspaceNav from "./components/WorkspaceNav";
 import SharedJourneyPath from "./components/SharedJourneyPath";
 import NextActionCard from "./components/NextActionCard";
@@ -30,13 +29,19 @@ import guidanceStyles from "./next-action.module.scss";
 import ConversationSuggestionView from "../conversations/ConversationSuggestionView";
 import conversationStyles from "../conversations/conversation-library.module.scss";
 import {useJourneyHistoryGuard} from './use-journey-history-guard';
-import RelationshipMessages from "./components/RelationshipMessages";
-import TogetherChatActions from "./components/TogetherChatActions";
-import { TogetherHomeHeading, TogetherPlan, TogetherWelcome } from "./components/TogetherHome";
-import { getUpcomingTogetherPlan } from "./together-home";
+import { ManageTogetherLink, QuietTogetherHome, TogetherWelcome } from "./components/TogetherHome";
+import ManageTogether, { leaveTogetherDescription } from "./components/ManageTogether";
+import togetherStyles from "./components/together-home.module.scss";
 import DirectLockIn from "@/features/messaging/DirectLockIn";
-import { currentCheckInHref } from "./journey.navigation";
-import TinyLantern from "./components/TinyLantern";
+import { conversationTopicAnchor, conversationTopicHref, currentCheckInHref, discoveryVisibilityHref, ourWeekDetailHref, ourWeekSource, workspaceBack, workspaceHref } from "./journey.navigation";
+import BehindThePhoto from "@/features/memories/BehindThePhoto";
+import { memoryNoteTarget } from "@/features/memories/memory-note-preview";
+import { planMemoryHref, planMemoryTarget } from "@/features/memories/plan-memory";
+import { useTogetherMemories } from "@/features/memories/use-together-memories";
+import { useTogetherHomeNotes } from "@/features/together-notes/use-together-home-notes";
+import RoomToTalk from "@/features/room-to-talk/RoomToTalk";
+import OurWeekTogether from "./components/OurWeekTogether";
+import { togetherPlanHref } from "./together-home";
 
 type Notice = { tone: "success" | "error"; message: string; reviewDiscovery?: boolean } | null;
 
@@ -48,12 +53,14 @@ export default function JourneyWorkspace() {
   const [busy, setBusyState] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [leaveSpaceId, setLeaveSpaceId] = useState<string | null>(null);
-  const [activeView, navigateView, workspaceLocation] = useWorkspaceNavigation();
+  const [activeView, , workspaceLocation] = useWorkspaceNavigation();
   const [invitationRevision,setInvitationRevision]=useState(0);
   const dirty=useRef(false);
   const editRevision=useRef(0);
   const busyRef=useRef(false);
   const [quietRevision,setQuietRevision]=useState(0);
+  const [roomRevision,setRoomRevision]=useState(0);
+  const onRoomSync=useCallback(()=>setRoomRevision(value=>value+1),[]);
   const [savedRefreshFailed,setSavedRefreshFailed]=useState(false);
   const refreshAfterAction=useRef(false);
   const onExpired=useCallback(()=>{
@@ -74,36 +81,64 @@ export default function JourneyWorkspace() {
   const setDirty=useCallback((value:boolean)=>{if(value)editRevision.current++;dirty.current=value;blockQuietRefresh(value||busyRef.current);},[blockQuietRefresh]);
   const setBusy=useCallback((value:boolean)=>{busyRef.current=value;blockQuietRefresh(value||dirty.current);setBusyState(value);},[blockQuietRefresh]);
   useJourneyHistoryGuard(dirty,setDirty);
-  const targetQuery=new URL(workspaceLocation,"http://localhost").searchParams;
+  const workspaceUrl=new URL(workspaceLocation,"http://localhost");
+  const targetQuery=workspaceUrl.searchParams;
   const targetWord=targetQuery.get("word");
   const targetChapter=targetQuery.get("chapter");
   const suggestionReference=activeView==="conversations"?targetQuery.get("suggestion"):null;
   const invitationReference=targetQuery.get("invitation")??targetQuery.get("invite");
   const invitationBy=targetQuery.has("invitation")?"id":"token";
   const invitationManagerOpen=targetQuery.get("invitations")==="manage";
+  const lockedTogether = overview?.relationship?.isMutuallyLockedIn === true;
+  const fromOurWeek = lockedTogether && targetQuery.get("from") === ourWeekSource;
+  const memoryHash = activeView === "memories" ? workspaceUrl.hash : "";
+  const memoryPlanId = planMemoryTarget(memoryHash);
+  const notes = useTogetherHomeNotes({
+    userId: overview?.user.id,
+    relationshipId: overview?.relationship?.id,
+    visible: lockedTogether && !invitationReference && !invitationManagerOpen && activeView === "home",
+    revision: quietRevision,
+    onExpired,
+  });
+  const showMemoryNote = activeView === "home" && !!notes.data && !notes.data.yours && !notes.data.partner;
+  const memories = useTogetherMemories({
+    userId: overview?.user.id,
+    relationshipId: overview?.relationship?.id,
+    visible: lockedTogether && !invitationReference && !invitationManagerOpen && (showMemoryNote || activeView === "memories"),
+    polling: activeView === "memories",
+    revision: quietRevision,
+    onExpired,
+  });
 
   const hasOverview=overview!==null;
-  const hasSession=Boolean(overview?.session);
+  const sessionId=overview?.session?.id;
+  const recapPlanExpected = fromOurWeek && activeView === "roadmap" && workspaceUrl.hash.startsWith("#step-");
+  const recapPlanFound = recapPlanExpected && overview?.simplePlans?.some(plan => `#step-${encodeURIComponent(plan.id)}` === workspaceUrl.hash);
   useEffect(()=>{
     if(!hasOverview)return;
     const hash=new URL(workspaceLocation,"http://localhost").hash.slice(1);
-    if(hash !== "current-action" && !hash.startsWith("step-"))return;
+    if(hash !== "current-action" && hash !== conversationTopicAnchor && !hash.startsWith("step-"))return;
     const element=document.getElementById(hash);
     const details=element?.closest("details");
     if(details)details.open=true;
-    element?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
+    element?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      // A check-in can span several screens; start at the first question.
+      block: hash === "current-action" ? "start" : "center",
+    });
     element?.focus({preventScroll:true});
-  },[workspaceLocation,hasOverview,hasSession]);
+  },[workspaceLocation,hasOverview,sessionId,recapPlanFound]);
 
   const onInvitationUpdate=requestQuietRefresh;
 
   function confirmDiscard() {
-    if(dirty.current && !window.confirm("You have unsaved answers. Leave them and load the latest activity?"))return false;
+    if(dirty.current && !window.confirm("You have unsaved changes. Leave them and load the latest activity?"))return false;
     setDirty(false);return true;
   }
-  function setActiveView(view:Parameters<typeof navigateView>[0]) {
-    if(view!==activeView && !confirmDiscard())return;
-    navigateView(view);
+  function openWorkspaceDestination(href: string) {
+    if (busyRef.current || !confirmDiscard()) return;
+    navigateWorkspaceUrl(href);
+    if (!href.includes("#")) window.scrollTo({ top: 0, behavior: "instant" });
   }
   function openCheckInProposal() {
     if (confirmDiscard()) navigateWorkspaceUrl("/journey?view=roadmap#step-propose");
@@ -189,9 +224,9 @@ export default function JourneyWorkspace() {
     const fresh=await loadOverview();
     if(!fresh)return false;
     let destination=notificationDestination(item);
-    if(item.view==="home" && item.kind!=="INVITATION_ACCEPTED" && fresh.session?.id!==item.entityId) {
-      destination="/journey?view=chapters";
-      setNotice({tone:"success",message:"This conversation has moved to your past conversations."});
+    if(destination===currentCheckInHref && fresh.session?.id!==item.entityId) {
+      destination=workspaceHref("chapters");
+      setNotice({tone:"success",message:"This check-in is no longer current. You can review what was shared in Past check-ins."});
     }
     if(item.view==="atlas") {
       const word=fresh.atlas.words.find(w=>w.key===item.wordKey);
@@ -201,15 +236,18 @@ export default function JourneyWorkspace() {
       }
     }
     if(item.view==="roadmap" && ![...(fresh.session?.nextSteps??[]),...(fresh.session?.proposals??[]),...(fresh.simplePlans??[])].some(s=>s.id===item.entityId)) {
-      setNotice({tone:"success",message:"This step has already moved on. You can review your past conversations."});
-      destination="/journey?view=chapters";
+      setNotice({tone:"success",message:"This plan is no longer available. Your other plans are still here."});
+      destination=workspaceHref("roadmap");
     }
     navigateWorkspaceUrl(destination);
     return true;
   }
   const isHome = Boolean(overview.relationship && activeView === "home");
-  const chatId = isHome && overview.messaging?.enabled ? overview.messaging.conversationId : null;
-  const comingUp = isHome ? getUpcomingTogetherPlan(overview.simplePlans ?? []) : undefined;
+  const isRoom = activeView === "room-to-talk";
+  const compactView = ["talk", "check-ins", "conversations", "options", "room-to-talk", "our-week"].includes(activeView);
+  const back = workspaceBack(activeView, fromOurWeek ? ourWeekSource : undefined);
+  const keepWeekReturn = fromOurWeek ? ourWeekDetailHref : (href: string) => href;
+  const chatId = overview.messaging?.enabled ? overview.messaging.conversationId : null;
   const openCurrentCheckIn = () => {
     if (confirmDiscard()) navigateWorkspaceUrl(currentCheckInHref);
   };
@@ -245,11 +283,11 @@ export default function JourneyWorkspace() {
       if (path === "/journey") navigateWorkspaceUrl(path);
       else router.push(path);
     } },
-    onOpenNotification: openNotification, onActivity: requestQuietRefresh, onExpired, onStatusChange: onInvitationUpdate };
+    onOpenNotification: openNotification, onActivity: requestQuietRefresh, onExpired, onStatusChange: onInvitationUpdate, onRoomSync };
   const showAtlas = Boolean(overview.relationship && activeView === "atlas" && overview.atlas.words.length);
   const checkInStage = overview.session ? (
     <div id="current-action" tabIndex={-1} className={guidanceStyles.currentAction}>
-      <SessionStage session={overview.session} busy={busy} runAction={runAction} onProposeNextStep={openCheckInProposal} />
+      <SessionStage key={overview.session.id} session={overview.session} busy={busy} runAction={runAction} onProposeNextStep={openCheckInProposal} />
     </div>
   ) : null;
 
@@ -279,71 +317,19 @@ export default function JourneyWorkspace() {
 
   return (
     <MemberChrome key={overview.user.id} {...chrome}>
-      <main className={`${styles.main} ${activeView==='conversations'?conversationStyles.compactMain:''} ${isHome?guidanceStyles.home:''} ${showAtlas ? styles.atlasMain : ""}`} onChangeCapture={()=>setDirty(true)}>
-        {overview.relationship && isHome ? <TogetherHomeHeading
-          key={`${overview.user.id}:${overview.relationship.id}`}
-          user={{ ...overview.user, name: overview.user.name || overview.user.email }} userId={overview.user.id}
-          partner={overview.relationship.partner} locked={overview.relationship.isMutuallyLockedIn === true}
-          lockedAt={overview.relationship.mutuallyLockedInAt}
-        /> : overview.relationship && activeView !== "conversations" && !showAtlas ? <section className={styles.intro}>
-          <div>
-            <span className={styles.eyebrow}>YOUR SHARED ROADMAP</span>
-            <h1>Build the relationship you both choose.</h1>
-            <p>Reflect privately, reveal only what feels right, and turn one important conversation into an evolving roadmap you both accept.</p>
-          </div>
-          <div className={styles.memberCard}>
-            <ProfileAvatar name={overview.user.name || overview.user.email} preset={overview.user.avatarPreset}/>
-            <div>
-              <strong>{overview.user.name || "Your space"}</strong>
-              <span>Connected with {overview.relationship.partner.name}</span>
-            </div>
-            <ProfileAvatar name={overview.relationship.partner.name} preset={overview.relationship.partner.avatarPreset}/>
-          </div>
-        </section>:null}
-
-        {isHome && chatId && overview.relationship ? <>
-          <TogetherChatActions conversationId={chatId} partnerName={overview.relationship.partner.name} confirmLeave={() => !busy && confirmDiscard()} />
-          {checkInStage ? <details className={guidanceStyles.privateCheckIn}>
-            <summary className={guidanceStyles.checkInEntry}>
-              Private check-in <span className={guidanceStyles.entryDetail}>{overview.session?.bothRevealed ? "View shared answers" : "Answer privately"}</span><span aria-hidden="true" className={guidanceStyles.checkInChevron}>›</span>
-            </summary>
-            {overview.session?.bothRevealed ? <NextActionCard overview={overview} busy={busy} onNavigate={setActiveView} onFocusCurrent={focusCurrentAction} /> : null}
-            {checkInStage}
-          </details> : (
-            <Link className={guidanceStyles.checkInEntry} href="/journey?view=conversations"
-              onNavigate={event => { event.preventDefault(); if (!busy) setActiveView("conversations"); }}>
-              Private check-in <span className={guidanceStyles.entryDetail}>Answer privately</span><span aria-hidden="true">›</span>
-            </Link>
-          )}
-        </> : isHome ? <NextActionCard overview={overview} busy={busy} onNavigate={setActiveView} onFocusCurrent={focusCurrentAction} /> : null}
-        {comingUp ? <TogetherPlan plan={comingUp} onOpen={href => { if (!busy && confirmDiscard()) navigateWorkspaceUrl(href); }} /> : null}
-        {!suggestionReference && overview.relationship ? (
-          activeView === "conversations"
-            ? <Link className={conversationStyles.backToTogether} href="/journey"
-                onNavigate={event => { event.preventDefault(); setActiveView("home"); }}>← Together</Link>
-            : <WorkspaceNav active={activeView} onChange={setActiveView} />
-        ) : null}
-        {overview.relationship && !isHome && activeView !== "conversations"
-          ? <RelationshipMessages messaging={overview.messaging} confirmLeave={() => !busy && confirmDiscard()}/>
-          : null}
-        {chatId && overview.lockIn && overview.lockIn.state !== "locked"
-          ? <DirectLockIn userId={overview.user.id} conversationId={chatId} state={overview.lockIn} inTogether onRefresh={requestQuietRefresh}/>
-          : null}
-
-        {overview.relationship && !suggestionReference && (activeView === "home" || activeView === "roadmap" || activeView === "conversations") ? (
-          <TinyLantern
-            key={JSON.stringify([overview.user.id, overview.relationship.id, activeView])}
-            userId={overview.user.id}
-            relationshipId={overview.relationship.id}
-            isMutuallyLockedIn={overview.relationship.isMutuallyLockedIn === true}
-            view={activeView}
-          />
-        ) : null}
+      <main className={`${styles.main} ${!overview.relationship && !suggestionReference ? togetherStyles.welcomeMain : ""} ${compactView?conversationStyles.compactMain:''} ${isHome?guidanceStyles.home:''} ${showAtlas ? styles.atlasMain : ""}`} onChangeCapture={activeView === "memories" || isRoom ? undefined : ()=>setDirty(true)}>
+        {!suggestionReference && overview.relationship && !isHome ? <div className={togetherStyles.workspaceToolbar}>
+          <Link className={togetherStyles.workspaceBack} href={workspaceHref(back.view)}
+            onNavigate={event => { event.preventDefault(); openWorkspaceDestination(workspaceHref(back.view)); }}>
+            <span aria-hidden="true">←</span>{back.label}
+          </Link>
+          {activeView !== "options" ? <ManageTogetherLink onNavigate={openWorkspaceDestination} /> : null}
+        </div> : null}
         {savedRefreshFailed ? <p className={styles.notice} role="status">Your change was saved, but this view could not update. <button type="button" onClick={requestQuietRefresh}>Try updating the view</button></p> : null}
         {notice ? (
           <div className={`${styles.notice} ${notice.tone === "error" ? styles.noticeError : ""}`} role={notice.tone === "error" ? "alert" : "status"}>
             <p>{notice.message}</p>
-            {notice.reviewDiscovery ? <Link href="/discover/profile">Review Discovery visibility</Link> : null}
+            {notice.reviewDiscovery ? <Link href={discoveryVisibilityHref}>Review Discovery visibility</Link> : null}
           </div>
         ) : null}
 
@@ -355,7 +341,34 @@ export default function JourneyWorkspace() {
         ) : !overview.relationship ? (
           <TogetherWelcome canInvite={overview.canInviteToChat !== false} requiresLockIn={overview.canInviteToChat !== undefined}
             hasInboxActivity={overview.hasInboxActivity ?? Boolean(overview.directChats?.length || overview.pendingInvites.length)} />
-        ) : activeView === "conversations" ? (
+        ) : isHome ? (
+          <QuietTogetherHome key={`${overview.user.id}:${overview.relationship.id}`} overview={overview}
+            memories={memories} letter={{ notes, busy, onBusy: setBusy, onDirty: setDirty }}
+            onNavigate={openWorkspaceDestination} confirmLeave={() => !busy && confirmDiscard()}>
+            {chatId && overview.lockIn && overview.lockIn.state !== "locked"
+              ? <DirectLockIn userId={overview.user.id} conversationId={chatId} state={overview.lockIn} inTogether onRefresh={requestQuietRefresh}/>
+              : null}
+          </QuietTogetherHome>
+        ) : activeView === "talk" ? (
+          <div className={togetherStyles.talkHome}>
+            <SectionHeading title="Talk" detail="Find the right place for what you two want to talk about." />
+            <WorkspaceNav section="talk" lockedTogether={lockedTogether} onNavigate={openWorkspaceDestination} />
+          </div>
+        ) : activeView === "check-ins" ? (
+          <>
+            <SectionHeading title="Check-ins" detail="Answer on your own. Choose what you share, together." />
+            {checkInStage}
+            {!overview.session || overview.session.bothRevealed ? <NextActionCard overview={overview} busy={busy}
+              onNavigate={view => openWorkspaceDestination(workspaceHref(view))} onFocusCurrent={focusCurrentAction} /> : null}
+            <Link className={togetherStyles.historyLink} href={workspaceHref("chapters")}
+              onNavigate={event => { event.preventDefault(); openWorkspaceDestination(workspaceHref("chapters")); }}>
+              Past check-ins <span aria-hidden="true">›</span>
+            </Link>
+            <SharedJourneyPath session={overview.session} historyCount={overview.checkInHistory.length}
+              partnerName={overview.relationship.partner.name} onViewConversations={() => openWorkspaceDestination(conversationTopicHref)} />
+          </>
+        ) : activeView === "conversations" ? (<>
+          <SectionHeading title="Check-in topics" />
           <ConversationLibrary
             packs={overview.conversationPacks}
             selection={overview.conversationSelection}
@@ -375,6 +388,12 @@ export default function JourneyWorkspace() {
               )
             }
           />
+        </>) : isRoom ? (
+          lockedTogether ? <RoomToTalk key={`${overview.user.id}:${overview.relationship.id}`}
+            relationshipId={overview.relationship.id} userId={overview.user.id} partnerName={overview.relationship.partner.name}
+            shelfId={targetQuery.get("shelf")} topicId={targetQuery.get("topic")} revision={quietRevision + roomRevision}
+            onNavigate={openWorkspaceDestination} onDirty={setDirty} onExpired={onExpired} />
+          : <section className={styles.intro}><div><h1>Room to Talk</h1><p>Your private shelves open when you both choose to lock in.</p></div></section>
         ) : activeView === "atlas" ? (
           <AtlasView
             key={`${targetWord??"default"}:${targetChapter??"current"}`}
@@ -386,52 +405,51 @@ export default function JourneyWorkspace() {
             busy={busy}
             runAction={runAction}
           />
-        ) : activeView === "roadmap" ? (
+        ) : activeView === "our-week" ? (
+          lockedTogether ? <OurWeekTogether key={`${overview.user.id}:${overview.relationship.id}`}
+            relationshipId={overview.relationship.id} userId={overview.user.id} partnerName={overview.relationship.partner.name}
+            revision={quietRevision + roomRevision} onNavigate={openWorkspaceDestination} onExpired={onExpired} />
+            : <SectionHeading title="Our Week Together" detail="Your private recap opens when you both choose to lock in." />
+        ) : activeView === "memories" ? (
+          lockedTogether ? <BehindThePhoto key={`${overview.user.id}:${overview.relationship.id}:${memoryHash}`}
+            relationshipId={overview.relationship.id} userId={overview.user.id} partnerName={overview.relationship.partner.name}
+            memories={memories} initialTarget={memoryNoteTarget(memoryHash)} onDirty={setDirty} onExpired={onExpired}
+            showEnvelopeCaptions={fromOurWeek}
+            planLink={memoryPlanId ? {
+              id: memoryPlanId,
+              plan: overview.simplePlans?.find(plan => plan.id === memoryPlanId),
+              onBack: () => openWorkspaceDestination(keepWeekReturn(togetherPlanHref(memoryPlanId))),
+            } : undefined} onPlanMemoryChange={requestQuietRefresh} />
+            : <section className={styles.intro}><div><h1>Behind the Photo</h1><p>This private photo book opens when you both choose to lock in.</p></div></section>
+        ) : activeView === "roadmap" ? (<>
+          <SectionHeading title="Plans" detail="Outings, ideas, and things you agree to do together." />
+          {recapPlanExpected && !recapPlanFound ? <p className={styles.notice} role="status">This plan couldn’t be opened. You can go back to the recap or see your other plans below.</p> : null}
           <RoadmapView key={overview.relationship.id} relationshipId={overview.relationship.id} userId={overview.user.id} simplePlans={overview.simplePlans}
             session={overview.session} busy={busy} runAction={runAction} onDiscard={()=>setDirty(false)}
+            onOpenPlanMemory={lockedTogether ? id => openWorkspaceDestination(keepWeekReturn(planMemoryHref(id))) : undefined}
             onConflict={()=>{setDirty(false);requestQuietRefresh();}} />
-        ) : activeView === "chapters" ? (
-          overview.session ? (
+        </>) : activeView === "chapters" ? (<>
+          <SectionHeading title="Past check-ins" />
+          {overview.session || overview.checkInHistory.length ? (
             <CheckInTimeline
               partnerName={overview.relationship.partner.name}
               session={overview.session}
               history={overview.checkInHistory}
-              onChooseConversation={() => setActiveView("conversations")}
+              onChooseConversation={() => openWorkspaceDestination(workspaceHref("conversations"))}
             />
           ) : (
-            <EmptyWorkspace title="Your first chapter begins with a conversation." detail="Choose a guided conversation to start answering privately." onAction={() => setActiveView("conversations")} />
-          )
-        ) : (
-          <>
-            {!chatId ? checkInStage : null}
-            <SharedJourneyPath
-              session={overview.session}
-              historyCount={overview.checkInHistory.length}
-              partnerName={overview.relationship.partner.name}
-            />
-          </>
-        )}
-
-        {overview.relationship ? (
-          <section className={styles.safetyBar}>
-            <div>
-              <strong>Your participation is always voluntary.</strong>
-              <span>You can leave this shared space without completing the roadmap.</span>
-            </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setLeaveSpaceId(overview.relationship?.id ?? null)}
-            >
-              Leave Together
-            </button>
-          </section>
+            <EmptyWorkspace title="No check-ins to revisit yet." detail="Choose a topic to start answering privately." onAction={() => openWorkspaceDestination(workspaceHref("conversations"))} />
+          )}
+        </>) : activeView === "options" ? (
+          <ManageTogether conversationId={chatId} busy={busy} onNavigate={chrome.onNavigate}
+            onLeave={() => setLeaveSpaceId(overview.relationship?.id ?? null)} />
         ) : null}
       </main>
       <ConfirmDialog
         open={!!leaveSpaceId && leaveSpaceId === overview.relationship?.id}
         title="Leave Together?"
-        description={"This ends Together for both of you and closes any chat linked to this space. Your other chats stay open. Neither Discovery profile is made visible again automatically." + (dirty.current ? " Any unsaved changes here will be lost." : "")}
+        description={leaveTogetherDescription + (dirty.current ? " Any unsaved changes here will be lost." : "")}
+        variant="together"
         cancelLabel="Stay in Together"
         confirmLabel="Leave Together"
         onCancel={() => setLeaveSpaceId(null)}
@@ -446,4 +464,11 @@ export default function JourneyWorkspace() {
       />
     </MemberChrome>
   );
+}
+
+function SectionHeading({ title, detail }: { title: string; detail?: string }) {
+  return <header className={togetherStyles.sectionHeading}>
+    <h1>{title}</h1>
+    {detail ? <p>{detail}</p> : null}
+  </header>;
 }

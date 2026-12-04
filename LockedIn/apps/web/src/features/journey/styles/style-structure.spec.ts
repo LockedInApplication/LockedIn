@@ -11,7 +11,7 @@ describe("Journey Sass extraction", () => {
   it("compiles the editorial cascade, including mobile and reduced-motion rules", () => {
     const result = compile(entrypoint);
     expect(createHash("sha256").update(result.css).digest("hex")).toBe(
-      "f5073b471a041c82544bc6d727622787f51a09682f721cfaa41eb2718c9e728d",
+      "9caf07e941a2df30c3a65c6fc6f097a2a38fec791aab3e1efb9212de83c482ba",
     );
     expect([...result.css.matchAll(/@media[^\{]+/g)].map((match) => match[0].trim())).toEqual([
       "@media (max-width: 900px)", "@media (max-width: 640px)",

@@ -98,6 +98,7 @@ model User {
   avatarPreset  String   @default("initials")
   activityEmails Boolean @default(true)
   inAppActivity Boolean  @default(true)
+  togetherReportingOptedOutAt DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -148,6 +149,16 @@ model User {
   dateSpotPreference         DateSpotPreference?
   dateSpotRequests           DateSpotRequest[]
   proposedDates              ChatDatePlan[]
+  togetherPhotos             TogetherPhoto[]
+  togetherPhotoNotes         TogetherPhotoNote[]
+  togetherEnvelopeCaptions   TogetherEnvelopeCaption[]
+  togetherHomeNotes          TogetherHomeNote[]
+  roomTalkShelves             RoomTalkShelf[]
+  roomTalkTopics              RoomTalkTopic[] @relation("RoomTalkAuthor")
+  roomTalkSuggestions         RoomTalkTopic[] @relation("RoomTalkProposer")
+  roomTalkInPersonMarks       RoomTalkTopic[] @relation("RoomTalkInPerson")
+  roomTalkMessages            RoomTalkMessage[]
+  roomTalkPresence            RoomTalkPresence[]
 
   @@map("user")
 }
@@ -253,6 +264,210 @@ model Relationship {
   notifications       Notification[]
   discoveryConnection DiscoveryConnection?
   chatConversation    ChatConversation?
+  togetherPhotos      TogetherPhoto[]
+  togetherEnvelopes   TogetherEnvelope[]
+  togetherHomeNotes   TogetherHomeNote[]
+  roomTalkShelves     RoomTalkShelf[]
+  roomTalkTopics      RoomTalkTopic[]
+  roomTalkRemovedStarterShelves RoomTalkRemovedStarterShelf[]
+}
+
+model TogetherHomeNote {
+  relationshipId String
+  authorId       String
+  text           String       @db.VarChar(280)
+  updatedAt      DateTime     @updatedAt
+  relationship   Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([relationshipId, authorId])
+  @@index([authorId])
+}
+
+enum RoomTalkStarterShelf {
+  MARRIAGE
+  DATE_IDEAS
+}
+
+enum RoomTalkPhase {
+  SAVED
+  SUGGESTED
+  TALK_NEXT
+  DISCUSSED
+}
+
+enum RoomTalkMessageKind {
+  REPLY
+  QUESTION
+}
+
+model RoomTalkRemovedStarterShelf {
+  relationshipId String
+  starterShelf   RoomTalkStarterShelf
+  relationship   Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@id([relationshipId, starterShelf])
+}
+
+model RoomTalkShelf {
+  id             String       @id @default(uuid())
+  relationshipId String
+  authorId       String
+  name           String       @db.VarChar(48)
+  createdAt      DateTime     @default(now())
+  relationship   Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  topics         RoomTalkTopic[]
+
+  @@index([relationshipId, createdAt, id])
+  @@index([authorId])
+}
+
+model RoomTalkTopic {
+  id             String               @id @default(uuid())
+  relationshipId String
+  authorId       String
+  shelfId        String?
+  starterShelf   RoomTalkStarterShelf?
+  question       String               @db.VarChar(200)
+  phase          RoomTalkPhase        @default(SAVED)
+  suggestedById  String?
+  inPersonById   String?
+  takeaway       String?              @db.VarChar(280)
+  discussedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  relationship   Relationship         @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  author         User                 @relation("RoomTalkAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  shelf          RoomTalkShelf?       @relation(fields: [shelfId], references: [id], onDelete: SetNull)
+  suggestedBy    User?                @relation("RoomTalkProposer", fields: [suggestedById], references: [id], onDelete: SetNull)
+  inPersonBy     User?                @relation("RoomTalkInPerson", fields: [inPersonById], references: [id], onDelete: SetNull)
+  messages       RoomTalkMessage[]
+  viewers        RoomTalkPresence[]
+
+  @@index([relationshipId, updatedAt, id])
+  @@index([authorId])
+  @@index([shelfId])
+  @@index([suggestedById])
+  @@index([inPersonById])
+}
+
+model RoomTalkMessage {
+  id          String              @id @default(uuid())
+  topicId     String
+  authorId    String
+  kind        RoomTalkMessageKind
+  body        String              @db.VarChar(420)
+  replyToId   String?
+  createdAt   DateTime            @default(now())
+  topic       RoomTalkTopic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  author      User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  replyTo     RoomTalkMessage?    @relation("RoomTalkAnswer", fields: [replyToId], references: [id], onDelete: SetNull)
+  answers     RoomTalkMessage[]   @relation("RoomTalkAnswer")
+
+  @@index([topicId, createdAt, id])
+  @@index([authorId])
+  @@index([replyToId])
+}
+
+model RoomTalkPresence {
+  topicId   String
+  userId    String
+  viewerId  String
+  expiresAt DateTime
+  topic     RoomTalkTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([topicId, userId, viewerId])
+  @@index([userId, expiresAt])
+}
+
+enum TogetherEnvelopeTone {
+  CLAY
+  OLIVE
+  LINEN
+  SLATE
+}
+
+model TogetherEnvelope {
+  id             String                 @id @default(uuid())
+  relationshipId String
+  title          String                 @db.VarChar(65)
+  day            DateTime?              @db.Date
+  tone           TogetherEnvelopeTone
+  coverPhotoId   String?                @unique
+  createdAt      DateTime               @default(now())
+  relationship   Relationship           @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  coverPhoto     TogetherPhoto?         @relation("TogetherEnvelopeCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
+  photos         TogetherPhoto[]
+  captions       TogetherEnvelopeCaption[]
+
+  @@index([relationshipId, createdAt, id])
+}
+
+model TogetherEnvelopeCaption {
+  envelopeId String
+  authorId   String
+  text       String           @db.VarChar(160)
+  envelope   TogetherEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  author     User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([envelopeId, authorId])
+  @@index([authorId])
+}
+
+model TogetherPhoto {
+  id             String           @id @default(uuid())
+  relationshipId String
+  uploaderId     String
+  envelopeId     String?
+  sourcePlanId   String?          @unique
+  title          String           @db.VarChar(80)
+  day            DateTime?        @db.Date
+  width          Int
+  height         Int
+  jpeg           Bytes
+  createdAt      DateTime         @default(now())
+  relationship   Relationship     @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  uploader       User             @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  envelope       TogetherEnvelope? @relation(fields: [envelopeId], references: [id], onDelete: SetNull)
+  sourcePlan     RoadmapPlan?      @relation(fields: [sourcePlanId], references: [id], onDelete: SetNull)
+  coverFor       TogetherEnvelope? @relation("TogetherEnvelopeCover")
+  pins           TogetherPhotoPin[]
+
+  @@index([relationshipId, createdAt, id])
+  @@index([uploaderId])
+  @@index([envelopeId])
+}
+
+model TogetherPhotoPin {
+  id        String              @id @default(uuid())
+  photoId   String
+  title     String              @db.VarChar(48)
+  // Basis points of the normalized image, independent of rendered size.
+  x         Int
+  y         Int
+  createdAt DateTime            @default(now())
+  photo     TogetherPhoto       @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  notes     TogetherPhotoNote[]
+
+  @@index([photoId, createdAt, id])
+}
+
+model TogetherPhotoNote {
+  id              String           @id @default(uuid())
+  pinId           String
+  authorId        String
+  text            String?          @db.VarChar(220)
+  voice           Bytes?
+  voiceDurationMs Int?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  pin             TogetherPhotoPin @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  author          User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([pinId, authorId])
+  @@index([authorId])
 }
 
 model Notification {
@@ -910,6 +1125,9 @@ model RoadmapPlan {
   title          String
   note           String?
   day            DateTime?         @db.Date
+  completionOpensAt DateTime?
+  acceptedAt     DateTime?
+  completedAt    DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -917,6 +1135,7 @@ model RoadmapPlan {
   proposer     User                 @relation("RoadmapPlanProposer", fields: [proposerId], references: [id], onDelete: Cascade)
   resolvedBy   User?                @relation("RoadmapPlanResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
   requests     RoadmapPlanRequest[]
+  memoryPhoto  TogetherPhoto?
 
   @@index([relationshipId, updatedAt, id])
   @@index([proposerId])

@@ -3,6 +3,16 @@
 .main {max-width:820px;margin:auto;padding:20px 24px 64px;}
 .main a {color:var(--action);min-height:44px;display:inline-flex;align-items:center;}
 .main summary {cursor:pointer;min-height:44px;display:flex;align-items:center;}
+.chatSafety {
+  margin-block: .75rem;
+  padding: .25rem .85rem .7rem;
+  border: 1px solid var(--love-rule);
+  border-radius: .75rem;
+  background: var(--love-letter);
+  scroll-margin-block-start: 84px;
+  summary { scroll-margin-block-start: 84px; color: var(--love-wine); font-weight: 650; }
+  > p { margin-block-end: .65rem; color: var(--love-muted); font-size: .875rem; }
+}
 .viewport {
   height: clamp(14rem, 50dvh, 34rem);
   overflow-y: auto;
@@ -92,6 +102,30 @@
   background: var(--action);
   color: var(--on-action);
 }
+.promptTool { grid-column: 1 / -1; min-width: 0; }
+.chat .promptToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-block-size: 44px;
+  padding: .3rem .6rem;
+  border-color: transparent;
+  border-radius: .6rem;
+  background: transparent;
+  color: var(--forest);
+  font-size: .82rem;
+}
+.promptPanel:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  margin-block: 0 .35rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--member-divider, var(--brand-rule));
+  border-radius: .65rem;
+  background: var(--love-soft);
+}
+.chat .composer .promptPanel p:first-child { font-size: .9rem; line-height: 1.45; }
 .chat .newMessages { display: block; margin: .5rem auto 0; border-radius: 999px; background: #deeee6; }
 .composerTools {
   display: grid;
@@ -268,7 +302,7 @@
 .muted {color:var(--stone-500);font-size:.9rem;}
 .form {display:grid;gap:18px;}
 .form label {display:grid;gap:8px;font-weight:600;}
-.form input,.form textarea,.form select {font:inherit;width:100%;max-width:100%;box-sizing:border-box;border:1px solid var(--stone-300);border-radius:8px;padding:12px;background:white;color:var(--ink);min-height:44px;}
+.form input,.form textarea,.form select {font:inherit;width:100%;max-width:100%;box-sizing:border-box;border:1px solid var(--stone-300);border-radius:8px;padding:12px;background:var(--love-letter);color:var(--ink);min-height:44px;}
 .form input[type=checkbox] {width:auto;}
 .form textarea {min-height:104px;resize:vertical;}
 .chat .primary {background:var(--action);color:var(--on-action);border-color:var(--action);}

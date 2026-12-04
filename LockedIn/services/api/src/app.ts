@@ -6,6 +6,7 @@ import { healthRoutes } from "./routes/health.routes.js";
 import { usersRoutes } from "./routes/users.routes.js";
 import { journeyRoutes } from "./routes/journey.routes.js";
 import { registerProfileRoutes } from "./features/profile/profile.routes.js";
+import { cleanupTriggerPath, registerAccountPhotoTrigger } from "./features/profile/account-photo-trigger.routes.js";
 import { registerDiscoveryRoutes } from "./features/discovery/discovery.routes.js";
 import { registerMessagingRoutes } from "./features/messaging/messaging.routes.js";
 import type { PhotoProvider } from "./features/discovery/photos/photo.types.js";
@@ -13,6 +14,10 @@ import type { DiscoveryGeocoder } from "./features/discovery/discovery-geocoding
 import { registerDateSpotRoutes } from "./features/date-spots/date-spots.routes.js";
 import { registerDatePlanRoutes } from "./features/date-plans/date-plan-routes.js";
 import type { PlaceProvider } from "./features/date-spots/date-spots-provider.js";
+import { togetherReportPath } from "./features/reporting/together-report-protocol.js";
+import { registerTogetherReport } from "./features/reporting/together-report.routes.js";
+import { lockedInReportPath } from "./features/reporting/lockedin-report-protocol.js";
+import { registerLockedInReport } from "./features/reporting/lockedin-report.routes.js";
 
 function serializeRequestForLog(request: FastifyRequest) {
   const path = request.url.split("?", 1)[0] ?? request.url;
@@ -25,7 +30,7 @@ function serializeRequestForLog(request: FastifyRequest) {
     // Verification tokens are in the query; password reset tokens are in the path.
     url: authPath
       ? path.replace(/^\/api\/auth\/reset-password\/.*/, "/api/auth/reset-password/:token")
-      : matchPreferencesPath ? path : request.url,
+      : matchPreferencesPath || path === cleanupTriggerPath || path === togetherReportPath || path === lockedInReportPath ? path : request.url,
     ...(typeof version === "string" ? { version } : version?.[0] ? { version: version[0] } : {}),
     host: request.host,
     remoteAddress: request.ip,
@@ -37,6 +42,7 @@ export async function buildServer({
   logStream,
   dateSpotProvider,
   wakeDeletionWorker,
+  runDeletionRound,
   ...discoveryOptions
 }: {
   logStream?: Writable;
@@ -44,6 +50,7 @@ export async function buildServer({
   discoveryGeocoder?: DiscoveryGeocoder;
   dateSpotProvider?: PlaceProvider;
   wakeDeletionWorker?: () => void;
+  runDeletionRound?: () => Promise<void> | null;
 } = {}) {
   const server = Fastify({
     logger: {
@@ -55,7 +62,7 @@ export async function buildServer({
   await server.register(fastifyCors, {
     origin: ["http://localhost:3000", "http://localhost:3001"],
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Discovery-Owner", "X-Messaging-Owner", "X-Roadmap-Owner"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Discovery-Owner", "X-Messaging-Owner", "X-Roadmap-Owner", "X-Together-Owner"],
     credentials: true,
   });
 
@@ -64,10 +71,13 @@ export async function buildServer({
   server.register(usersRoutes);
   server.register(journeyRoutes);
   server.register(registerProfileRoutes, { wakeDeletionWorker });
+  server.register(registerAccountPhotoTrigger, { runDeletionRound });
   server.register(registerDiscoveryRoutes, discoveryOptions);
   server.register(registerMessagingRoutes);
   server.register(async scope => registerDateSpotRoutes(scope,dateSpotProvider));
   server.register(registerDatePlanRoutes);
+  server.register(registerTogetherReport);
+  server.register(registerLockedInReport);
 
   return server;
 }

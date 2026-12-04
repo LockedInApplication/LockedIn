@@ -22,7 +22,17 @@
 
           "test:watch": "vitest",
 
-          "discovery:photo-worker": "tsx api/src/features/discovery/photos/photo-worker.ts"
+          "discovery:photo-worker": "tsx api/src/features/discovery/photos/photo-worker.ts",
+
+          "report:together": "tsx scripts/report-together-https.ts",
+
+          "report:together:key": "tsx scripts/create-together-report-key.ts",
+
+          "report:together:db": "node scripts/report-together.mjs",
+
+          "report:lockedin": "tsx scripts/report-lockedin-https.ts",
+
+          "report:lockedin:key": "tsx scripts/create-together-report-key.ts --lockedin-weekly"
 
      },
 

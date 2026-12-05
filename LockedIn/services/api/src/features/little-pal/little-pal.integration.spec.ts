@@ -32,6 +32,29 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     return { a, b, space: space.id };
   }
 
+  it("shares one Connect Four match, refuses stale moves, and awards a spendable treat once", async () => {
+    const { a, b, space } = await pair();
+    const play = (actor: Person, payload: object) => app.inject({
+      method: "POST", url: path(space) + "/connect-four", headers: headers(actor), payload,
+    });
+    expect((await play(a, { action: "start", revision: 0 })).statusCode).toBe(409);
+    await db.littlePal.create({ data: { relationshipId: space, name: "Maple", species: "FOX" } });
+    const started = await play(a, { action: "start", revision: 0 });
+    expect(started.statusCode).toBe(200);
+    const partnerBoard = await app.inject({ url: path(space) + "/connect-four", headers: headers(b) });
+    expect(partnerBoard.json()).toMatchObject({ revision: 1, player: 2, match: { turn: 1 }, treats: 0 });
+    expect((await play(b, { action: "start", revision: 1 })).statusCode).toBe(409);
+    expect((await play(b, { action: "drop", revision: 1, column: 0 })).statusCode).toBe(409);
+    for (const [i, column] of [0, 1, 0, 1, 0, 1, 0].entries()) {
+      expect((await play(i % 2 === 0 ? a : b, { action: "drop", revision: i + 1, column })).statusCode).toBe(200);
+    }
+    expect((await play(a, { action: "drop", revision: 7, column: 0 })).statusCode).toBe(409);
+    const feed = { action: "feed", revision: 8 };
+    const attempts = await Promise.all([play(a, feed), play(b, feed)]);
+    expect(attempts.map(result => result.statusCode).sort()).toEqual([200, 409]);
+    expect(attempts.find(result => result.statusCode === 200)?.json()).toMatchObject({ treats: 0, match: { result: 1 } });
+  });
+
   it("rejects a half-written adoption proposal at the database boundary", async () => {
     const { a, space } = await pair();
     for (const fields of [{ adoptionName: "Maple" }, { adoptionById: a.id }]) {

@@ -288,6 +288,10 @@ model LittlePal {
   adoptionName    String?         @db.VarChar(32)
   adoptionById    String?
   adoptionVersion Int             @default(0)
+  gameStarterId   String?
+  gameMoves       Int[]           @default([])
+  gameRevision    Int             @default(0)
+  foxTreats       Int             @default(0)
 
   relationship Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
 }

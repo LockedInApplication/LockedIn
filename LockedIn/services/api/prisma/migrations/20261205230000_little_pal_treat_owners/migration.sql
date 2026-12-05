@@ -1,0 +1,4 @@
+ALTER TABLE "LittlePal"
+    ADD COLUMN "foxTreatsFirst" INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN "foxTreatsSecond" INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN "foxTreatsClassified" BOOLEAN NOT NULL DEFAULT false;

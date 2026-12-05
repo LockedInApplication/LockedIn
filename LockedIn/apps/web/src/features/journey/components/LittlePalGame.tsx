@@ -9,6 +9,7 @@ type Game = {
   revision: number;
   player: Seat | null;
   treats: number;
+  feedableTreats?: number;
   canPlay: boolean;
   match: { cells: (0 | Seat)[][]; turn: Seat | null; result: Seat | "draw" | null } | null;
 };
@@ -80,6 +81,7 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
   if (!game?.canPlay) return null;
   const board = game.match;
   const showReward = game.treats > 0 || fed;
+  const feedable = game.feedableTreats ?? (board?.result === game.player || board?.result === "draw" ? game.treats : 0);
   return <section className={styles.panel} aria-label="Play Together">
     <h2>{open ? "Connect Four" : "Play Together"}</h2>
     {!open && <h3>Connect Four</h3>}
@@ -105,9 +107,9 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
       <div>
         <h3>{fed ? "Happy fox!" : "Hooray! A treat for your fox"}</h3>
         <p role="status">{fed ? "Your fox loved the treat you earned together." : "You finished a match together. Time for a little snack!"}</p>
-        {game.treats > 0 && <button type="button" className={styles.primary} disabled={busy} onClick={() => void send("feed")}>
-          Feed our fox{game.treats > 1 ? ` (${game.treats})` : ""}
-        </button>}
+        {feedable > 0 ? <button type="button" className={styles.primary} disabled={busy} onClick={() => void send("feed")}>
+          Feed our fox{feedable > 1 ? ` (${feedable})` : ""}
+        </button> : game.treats > 0 && <p>Your partner earned a treat for your fox.</p>}
       </div>
     </section>}
     {message && <p role="status">{message}</p>}

@@ -3,7 +3,7 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 export class JourneyApiError extends Error {
   status: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, readonly code?: string) {
     super(message);
     this.status = status;
   }
@@ -21,14 +21,15 @@ export async function journeyRequest<T>(path: string, init?: RequestInit): Promi
     headers,
   });
 
-  const data = (await response.json().catch(() => null)) as { error?: string } | T | null;
+  const data = (await response.json().catch(() => null)) as { error?: string; code?: string } | T | null;
 
   if (!response.ok) {
     const message =
       data && typeof data === "object" && "error" in data && typeof data.error === "string"
         ? data.error
         : "Something went wrong.";
-    throw new JourneyApiError(message, response.status);
+    const code = data && typeof data === "object" && "code" in data && typeof data.code === "string" ? data.code : undefined;
+    throw new JourneyApiError(message, response.status, code);
   }
 
   return data as T;

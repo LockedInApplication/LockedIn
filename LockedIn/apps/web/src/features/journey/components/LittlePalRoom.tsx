@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useDiscoveryResource } from "@/features/discovery/use-discovery-resource";
 import type { SimplePlan } from "@/features/roadmap/roadmap.types";
 import { JourneyApiError, journeyRequest } from "../journey.client";
+import { refreshLittlePalConflict } from "./little-pal-conflict";
 import styles from "./little-pal-room.module.scss";
 
 type Adoption = { name: string; version: number; yours: boolean };
@@ -56,6 +57,8 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   ownerId: string; relationshipId: string; plans: SimplePlan[]; letter: ReactNode; onExpired: () => void;
 }) {
   const [showLetter, setShowLetter] = useState(false);
+  const [openedLetter, setOpenedLetter] = useState(false);
+  const envelope = useRef<HTMLButtonElement>(null);
   const [settings, setSettings] = useState(false);
   const [day, setDay] = useState("");
   const [greeting, setGreeting] = useState(false);
@@ -76,6 +79,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
         setBusy(false);
         setRevoked(true);
         setShowLetter(false);
+        setOpenedLetter(false);
         setSettings(false);
         if (error.status === 401) onExpired();
       }
@@ -116,10 +120,10 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
       if (cause instanceof JourneyApiError && cause.status === 401) { install(null); setRevoked(true); onExpired(); }
       if (cause instanceof JourneyApiError && [403, 404].includes(cause.status)) { install(null); setRevoked(true); }
       if (cause instanceof JourneyApiError && cause.status === 409) {
-        // A conflict may come from an account switch. Hide the den while rechecking.
-        setRevoked(true);
-        try { const fresh = await read(controller.signal); if (!controller.signal.aborted) install(fresh); }
-        catch { if (!controller.signal.aborted) { install(null); setRevoked(true); } }
+        if (cause.code === "LITTLE_PAL_CHANGED") setFailure(cause.message);
+        await refreshLittlePalConflict(cause, controller.signal, read, () => {
+          install(null); setRevoked(true); setShowLetter(false); setOpenedLetter(false);
+        }, install);
       }
       if (!controller.signal.aborted) setFailure(cause instanceof Error ? cause.message : "Couldn’t save. Try again.");
     } finally {
@@ -136,6 +140,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   </section>;
   const { next, count } = summaries(value, plans, new Date());
   const artwork = value.pet ? "fox" : "empty";
+  const openLetter = () => { setOpenedLetter(true); setShowLetter(true); };
   return <section className={styles.room}>
     <header><div><p className={styles.eyebrow}>Our Little Pal</p><h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1></div>
       <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button></header>
@@ -145,13 +150,16 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
         <img alt="" className={styles.awake} data-awake={greeting} src="/little-pal/awake.jpg" />
         {greeting ? <span aria-hidden="true">♥</span> : null}
       </button> : <img alt="A cozy den waiting for your fox" src={`/little-pal/${artwork}.jpg`} />}
-      <button className={styles.envelope} aria-label="Open Together notes" onClick={() => setShowLetter(true)}>✉</button>
+      <button ref={envelope} className={styles.envelope} aria-label="Open Together notes" aria-expanded={showLetter} onClick={openLetter}>✉</button>
     </div>
     {failure ? <p role="alert">{failure}</p> : null}
     {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>
       : <LittlePalAdoption proposal={value.adoptionProposal} version={value.adoptionVersion} busy={busy} save={save} />}
-    <button className={styles.primary} onClick={() => setShowLetter(true)}>Leave a little note</button>
-    {showLetter ? letter : null}
+    <button className={styles.primary} aria-expanded={showLetter} onClick={openLetter}>Leave a little note</button>
+    {openedLetter ? <section hidden={!showLetter} aria-label="Together notes">
+      <button type="button" onClick={() => { setShowLetter(false); envelope.current?.focus(); }}>Close notes</button>
+      {letter}
+    </section> : null}
     <div className={styles.dates}><div>Next Date<strong>{next ? dayFormat(next) : "Nothing planned"}</strong></div>
       <div>Days Together<strong>{count === null ? "No start date yet" : `${count.toLocaleString()} ${count === 1 ? "day" : "days"}`}</strong></div></div>
     {value.proposal && !value.proposal.yours && !settings ? <button onClick={() => setSettings(true)}>Review your partner’s start date</button> : null}

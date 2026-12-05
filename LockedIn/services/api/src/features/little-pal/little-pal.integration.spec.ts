@@ -32,6 +32,13 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     return { a, b, space: space.id };
   }
 
+  it("rejects a half-written adoption proposal at the database boundary", async () => {
+    const { a, space } = await pair();
+    for (const fields of [{ adoptionName: "Maple" }, { adoptionById: a.id }]) {
+      await expect(db.littlePal.create({ data: { relationshipId: space, ...fields } })).rejects.toThrow(/LittlePal_adoption_fields/);
+    }
+  });
+
   it("denies anonymous, unlocked, outsider, mismatched-account and cross-origin requests", async () => {
     const { a, b, space } = await pair(false);
     const outsider = await createPerson();

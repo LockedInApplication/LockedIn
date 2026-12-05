@@ -17,8 +17,8 @@ const version = z.number().int().min(0).max(2_000_000_000);
 const action = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("adopt"), name: petName }),
   z.strictObject({ action: z.literal("proposeAdoption"), name: petName, version }),
-  z.strictObject({ action: z.literal("confirmAdoption"), version }),
-  z.strictObject({ action: z.literal("withdrawAdoption"), version }),
+  z.strictObject({ action: z.literal("confirmAdoption"), version: version.min(1) }),
+  z.strictObject({ action: z.literal("withdrawAdoption"), version: version.min(1) }),
   z.strictObject({ action: z.literal("proposeDay"), day: calendarDay }),
   z.strictObject({ action: z.literal("confirmDay"), version: z.number().int().min(1).max(2_000_000_000) }),
 ]);

@@ -9,6 +9,10 @@ export function notificationDestination(item: Pick<NotificationItem, "view" | "e
     if(item.view==="invitations")return `/journey?invitation=${encodeURIComponent(item.entityId)}`;
     if(item.view==="room-to-talk")return roomToTalkHref({topic:item.entityId});
     if(item.view==="little-pal")return "/journey?view=little-pal";
+    if(item.view==="little-pal-game") {
+        if(item.id) query.set("gameAlert", item.id);
+        return `/journey?view=little-pal&game=connect-four${query.size ? "&" + query : ""}`;
+    }
     if (item.view === "atlas") {
         query.set("view", "atlas");
         query.set("chapter", item.entityId);

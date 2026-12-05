@@ -28,6 +28,7 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [fed, setFed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const install = useCallback((next: Game) => setGame(old => old && old.revision > next.revision ? old : next), []);
   const read = useCallback(async (signal: AbortSignal) => {
@@ -56,6 +57,7 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
     request.current = controller;
     setBusy(true);
     setMessage("");
+    if (action !== "feed") setFed(false);
     try {
       const next = await journeyRequest<Game>(endpoint, {
         method: "POST", signal: controller.signal,
@@ -64,7 +66,7 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
       });
       if (controller.signal.aborted) return;
       install(next);
-      if (action === "feed") { setMessage("Your fox enjoyed the treat!"); onFed(); }
+      if (action === "feed") { setFed(true); onFed(); }
     } catch (error) {
       if (controller.signal.aborted) return;
       setMessage(error instanceof Error ? error.message : "Couldn’t save. Try again.");
@@ -77,6 +79,7 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
 
   if (!game?.canPlay) return null;
   const board = game.match;
+  const showReward = game.treats > 0 || fed;
   return <section className={styles.panel} aria-label="Play Together">
     <h2>{open ? "Connect Four" : "Play Together"}</h2>
     {!open && <h3>Connect Four</h3>}
@@ -96,9 +99,16 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
       {board?.turn == null && <button type="button" className={styles.primary} disabled={busy}
         onClick={() => void send("start")}>{board ? "Play again" : "Start a match"}</button>}
     </>}
-    {game.treats > 0 && <button type="button" disabled={busy} onClick={() => void send("feed")}>
-      Feed our fox ({game.treats})
-    </button>}
+    {showReward && <section className={styles.gameReward} aria-label="Fox treat">
+      <img src="/little-pal/awake.jpg" alt="Your fox awake in its cozy den" />
+      <div>
+        <h3>{fed ? "Happy fox!" : "Hooray! A treat for your fox"}</h3>
+        <p role="status">{fed ? "Your fox loved the treat you earned together." : "You finished a match together. Time for a little snack!"}</p>
+        {game.treats > 0 && <button type="button" className={styles.primary} disabled={busy} onClick={() => void send("feed")}>
+          Feed our fox{game.treats > 1 ? ` (${game.treats})` : ""}
+        </button>}
+      </div>
+    </section>}
     {message && <p role="status">{message}</p>}
   </section>;
 }

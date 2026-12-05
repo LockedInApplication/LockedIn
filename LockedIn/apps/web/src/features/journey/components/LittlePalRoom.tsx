@@ -65,8 +65,9 @@ function summaries(space: Space, plans: SimplePlan[], now: Date) {
   return { next, count: Number.isInteger(count) && count >= 0 ? count : null };
 }
 
-export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired }: {
+export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId }: {
   ownerId: string; relationshipId: string; plans: SimplePlan[]; letter: ReactNode; onExpired: () => void;
+  openGame?: boolean; gameAlertId?: string;
 }) {
   const [showLetter, setShowLetter] = useState(false);
   const [openedLetter, setOpenedLetter] = useState(false);
@@ -164,7 +165,8 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
       </button> : <img alt="A cozy den waiting for your fox" src={`/little-pal/${artwork}.jpg`} />}
       <button ref={envelope} className={styles.envelope} aria-label="Open Together notes" aria-expanded={showLetter} onClick={openLetter}>✉</button>
     </div>
-    {value.pet && <LittlePalGame endpoint={endpoint + "/connect-four"} ownerId={ownerId} onFed={() => setGreeting(true)} />}
+    {value.pet && <LittlePalGame key={gameAlertId} endpoint={endpoint + "/connect-four"} ownerId={ownerId} openFromAlert={openGame}
+      onFed={() => setGreeting(true)} />}
     {failure ? <p role="alert">{failure}</p> : null}
     {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>
       : <LittlePalAdoption proposal={value.adoptionProposal} version={value.adoptionVersion} busy={busy} save={save} />}

@@ -1,13 +1,19 @@
 import { withLockedTogether } from "../relationships/locked-together.service.js";
 import { dropPiece, newMatch } from "./connect-four.js";
 import { LittlePalChanged, LittlePalUnavailable } from "./little-pal.service.js";
+import { persistTask } from "../notifications/notification.service.js";
+import { notificationBroker } from "../notifications/notification.broker.js";
+
+const started = "LITTLE_PAL_GAME_STARTED";
+const turn = "LITTLE_PAL_GAME_TURN";
+const won = "LITTLE_PAL_GAME_WON";
 
 export type GameCommand =
   | { action: "start" | "feed"; revision: number }
   | { action: "drop"; revision: number; column: number };
 
 export async function littlePalGame(relationshipId: string, actorId: string, command?: GameCommand) {
-  const { value } = await withLockedTogether(relationshipId, actorId, () => new LittlePalUnavailable(), async (tx, partnerId) => {
+  const { value, partnerId } = await withLockedTogether(relationshipId, actorId, () => new LittlePalUnavailable(), async (tx, partnerId) => {
     const where = { relationshipId };
     const pal = await tx.littlePal.findUnique({ where });
     let starter = pal?.gameStarterId ?? null;
@@ -59,8 +65,28 @@ export async function littlePalGame(relationshipId: string, actorId: string, com
       revision++;
       await tx.littlePal.update({ where, data: { gameStarterId: starter, gameMoves: moves, gameRevision: revision,
         foxTreats: treats, foxTreatsFirst: owned[0], foxTreatsSecond: owned[1], foxTreatsClassified: true } });
+      const resolve = async (kinds: string[], recipientId?: string) => tx.notification.updateMany({
+        where: { relationshipId, kind: { in: kinds }, recipientId, resolvedAt: null },
+        data: { resolvedAt: new Date() },
+      });
+      const notify = async (recipientId: string, kind: string) => persistTask(tx, {
+        recipientId, relationshipId, kind, entityId: relationshipId, wordKey: null,
+        eventKey: JSON.stringify([recipientId, kind, relationshipId, revision]),
+      });
+      if (command.action === "start" || command.action === "drop") {
+        await resolve([started, turn]);
+        if (command.action === "start") await notify(partnerId, started);
+        else if (match?.turn != null) await notify(partnerId, turn);
+        else if (match?.result === player()) {
+          await resolve([won], actorId);
+          await notify(actorId, won);
+        }
+      } else if (owned[own] === 0) {
+        await resolve([won], actorId);
+      }
     }
     return { revision, player: player(), match, treats, feedableTreats: feedable(), canPlay: !!pal?.species };
   });
+  if (command) for (const id of [actorId, partnerId]) notificationBroker.publish(id, false);
   return value;
 }

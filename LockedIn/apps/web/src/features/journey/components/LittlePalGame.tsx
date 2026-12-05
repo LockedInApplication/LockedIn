@@ -22,11 +22,12 @@ export function gameStatus(game: Game) {
   return match.turn === game.player ? "Your turn" : "Waiting for your partner";
 }
 
-export default function LittlePalGame({ endpoint, ownerId, onFed }: {
-  endpoint: string; ownerId: string; onFed: () => void;
+export default function LittlePalGame({ endpoint, ownerId, onFed, openFromAlert = false }: {
+  endpoint: string; ownerId: string; onFed: () => void; openFromAlert?: boolean;
 }) {
   const [game, setGame] = useState<Game | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openFromAlert);
+  useEffect(() => { if (openFromAlert) setOpen(true); }, [openFromAlert]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fed, setFed] = useState(false);

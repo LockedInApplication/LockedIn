@@ -409,6 +409,8 @@ export default function JourneyWorkspace() {
           />
         ) : activeView === "little-pal" ? (
           lockedTogether ? <LittlePalRoom key={`${overview.user.id}:${overview.relationship.id}`}
+            openGame={targetQuery.get("game") === "connect-four"}
+            gameAlertId={targetQuery.get("gameAlert") ?? undefined}
             relationshipId={overview.relationship.id} ownerId={overview.user.id} plans={overview.simplePlans ?? []}
             onExpired={onExpired} letter={<TogetherLetter notes={notes} busy={busy} onBusy={setBusy}
               partnerName={overview.relationship.partner.name} gallery={null} now={Date.now()}

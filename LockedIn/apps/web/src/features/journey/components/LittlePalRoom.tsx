@@ -6,6 +6,7 @@ import type { SimplePlan } from "@/features/roadmap/roadmap.types";
 import { JourneyApiError, journeyRequest } from "../journey.client";
 import { refreshLittlePalConflict } from "./little-pal-conflict";
 import styles from "./little-pal-room.module.scss";
+import LittlePalGame from "./LittlePalGame";
 
 type Adoption = { name: string; version: number; yours: boolean };
 type Space = {
@@ -163,6 +164,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
       </button> : <img alt="A cozy den waiting for your fox" src={`/little-pal/${artwork}.jpg`} />}
       <button ref={envelope} className={styles.envelope} aria-label="Open Together notes" aria-expanded={showLetter} onClick={openLetter}>✉</button>
     </div>
+    {value.pet && <LittlePalGame endpoint={endpoint + "/connect-four"} ownerId={ownerId} onFed={() => setGreeting(true)} />}
     {failure ? <p role="alert">{failure}</p> : null}
     {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>
       : <LittlePalAdoption proposal={value.adoptionProposal} version={value.adoptionVersion} busy={busy} save={save} />}

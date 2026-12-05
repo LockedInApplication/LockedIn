@@ -39,3 +39,10 @@
 .dates strong { display: block; font: 500 1.2rem Georgia, serif; margin-top: .25rem; }
 .dates > button { background: transparent; color: inherit; text-align: start; cursor: pointer; }
 .dates > button span { display: block; margin-top: .5rem; text-decoration: underline; }
+.gameBoard { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: #522733; padding: .4rem; border-radius: .85rem; margin: 1rem 0; }
+.gameBoard > button { display: grid; gap: .28rem; padding: .2rem; border: 0; background: transparent; border-radius: .4rem; min-width: 0; }
+.gameBoard > button:disabled { opacity: 1; }
+.gameBoard > button:not(:disabled):hover { background: #fff2; }
+.gameBoard span { display: block; aspect-ratio: 1; border-radius: 50%; background: #fff2dd; }
+.gameBoard span[data-piece="1"] { background: #ad4660; border: 2px solid #ffd1de; }
+.gameBoard span[data-piece="2"] { background: #edaf4d; border: 2px dashed #522733; }

@@ -72,7 +72,12 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("private Together 
       expect(await db.togetherHomeNote.count({ where: { relationshipId: space } })).toBe(2);
       expect(await db.togetherEnvelope.count({ where: { relationshipId: space } })).toBe(0);
       expect(await db.togetherPhoto.count({ where: { relationshipId: space } })).toBe(0);
-      expect(await db.notification.count({ where: { relationshipId: space } })).toBe(0);
+      const alerts = await db.notification.findMany({ where: { relationshipId: space }, orderBy: { id: "asc" } });
+      expect(alerts.map(alert => alert.recipientId)).toEqual([b.id, a.id, b.id]);
+      expect(alerts.map(alert => alert.kind)).toEqual(Array(3).fill("TOGETHER_NOTE_LEFT"));
+      expect(alerts[0]?.resolvedAt).not.toBeNull();
+      expect(alerts[2]?.resolvedAt).toBeNull();
+      expect(JSON.stringify(alerts.map(({ eventKey, entityId }) => ({ eventKey, entityId })))).not.toContain("Sunday sounds good");
     } finally { unsubscribe?.(); }
   });
 

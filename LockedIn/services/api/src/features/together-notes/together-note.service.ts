@@ -1,5 +1,7 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
+import { randomUUID } from "node:crypto";
 import { notificationBroker } from "../notifications/notification.broker.js";
+import { persistTask } from "../notifications/notification.service.js";
 import { withLockedTogether } from "../relationships/locked-together.service.js";
 
 export class TogetherNotesUnavailable extends Error {
@@ -32,12 +34,21 @@ export async function shareTogetherNote(relationshipId: string, actorId: string,
     const where = { relationshipId_authorId: { relationshipId, authorId: actorId } };
     const existing = await tx.togetherHomeNote.findUnique({ where, select: { text: true } });
     const changed = existing?.text !== text;
-    if (changed) await tx.togetherHomeNote.upsert({
-      where, create: { relationshipId, authorId: actorId, text }, update: { text },
-    });
+    if (changed) {
+      await tx.togetherHomeNote.upsert({
+        where, create: { relationshipId, authorId: actorId, text }, update: { text },
+      });
+      const kind = "TOGETHER_NOTE_LEFT";
+      await tx.notification.updateMany({
+        where: { relationshipId, recipientId: partnerId, kind, resolvedAt: null },
+        data: { resolvedAt: new Date() },
+      });
+      await persistTask(tx, { recipientId: partnerId, relationshipId, kind,
+        entityId: relationshipId, wordKey: null, eventKey: JSON.stringify([partnerId, kind, relationshipId, randomUUID()]) });
+    }
     return { notes: await notesForPair(tx, relationshipId, actorId, partnerId), changed };
   });
-  // Signal a quiet refresh only; don’t put private note text in notifications.
+  // Refresh the inbox without broadcasting private note content.
   if (value.changed) for (const userId of [actorId, partnerId]) notificationBroker.publish(userId, false);
   return value.notes;
 }

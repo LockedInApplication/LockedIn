@@ -91,20 +91,31 @@ import Observation
         accessID(in: relationshipID) == scope && photos != nil && !isSharing && !isLoading
     }
 
-    func share(_ photo: PreparedMemoryPhoto, from plan: TogetherPlan, uploadID: UUID,
+    func share(_ photo: PreparedMemoryPhoto, title: String, sourcePlanID: UUID?, uploadID: UUID,
                in relationshipID: UUID, accessID scope: UUID) async throws -> UUID {
         guard canShare(in: relationshipID, accessID: scope) else { throw LockedInError.spaceUnavailable }
+        guard let title = TogetherMemory.normalizedTitle(title) else { throw LockedInError.invalidMemoryTitle }
         try Task.checkCancellation()
-        if let existing = photos?.first(where: { $0.sourcePlanID == plan.id }) { return existing.id }
+        if let sourcePlanID, let existing = photos?.first(where: { $0.sourcePlanID == sourcePlanID }) {
+            return existing.id
+        }
         isSharing = true
         defer { if access?.id == scope { isSharing = false } }
         do {
-            let receipt = try await service.sharePlanPhoto(photo, planID: plan.id, title: TogetherMemory.title(forPlan: plan.title),
-                                                           uploadID: uploadID, relationshipID: relationshipID, ownerID: ownerID)
+            let receipt = try await service.sharePhoto(photo, title: title, sourcePlanID: sourcePlanID,
+                                                       uploadID: uploadID, relationshipID: relationshipID, ownerID: ownerID)
             try requireCurrent(scope)
-            let refreshed = try await service.fetchMemories(relationshipID: relationshipID, ownerID: ownerID)
+            let refreshed: [TogetherMemory]
+            do {
+                refreshed = try await service.fetchMemories(relationshipID: relationshipID, ownerID: ownerID)
+            } catch LockedInError.tooManyRequests {
+                // The upload was acknowledged. Report an unconfirmed save so
+                // a retry keeps the original ID rather than adding another photo.
+                throw LockedInError.unexpectedResponse
+            }
             try requireCurrent(scope)
-            guard refreshed.contains(where: { $0.id == receipt.id && $0.sourcePlanID == plan.id }) else {
+            guard let saved = refreshed.first(where: { $0.id == receipt.id && $0.sourcePlanID == sourcePlanID }),
+                  sourcePlanID != nil || (saved.yours && saved.title == title) else {
                 throw LockedInError.unexpectedResponse
             }
             publish(refreshed)

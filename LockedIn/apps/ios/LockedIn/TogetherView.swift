@@ -31,7 +31,10 @@ struct TogetherView: View {
                         PlanDetailView(store: store, relationshipID: relationshipID, planID: planID) { photoID in
                             path.append(.memory(relationshipID: relationshipID, photoID: photoID))
                         }
-                    case .memories(let id): MemoriesView(store: store, relationshipID: id)
+                    case .memories(let id):
+                        MemoriesView(store: store, relationshipID: id) { photoID in
+                            path.append(.memory(relationshipID: id, photoID: photoID))
+                        }
                     case .memory(let relationshipID, let photoID):
                         MemoryDetailView(store: store, relationshipID: relationshipID, photoID: photoID)
                     }

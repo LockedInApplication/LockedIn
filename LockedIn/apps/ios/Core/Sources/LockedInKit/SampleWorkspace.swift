@@ -122,18 +122,28 @@ actor SampleWorkspace: WorkspaceService, InboxService, DirectInviteService, Dire
         return data
     }
 
-    func sharePlanPhoto(_ photo: PreparedMemoryPhoto, planID: UUID, title: String, uploadID: UUID,
-                        relationshipID: UUID, ownerID: String) async throws -> MemoryReceipt {
+    func sharePhoto(_ photo: PreparedMemoryPhoto, title: String, sourcePlanID: UUID?, uploadID: UUID,
+                    relationshipID: UUID, ownerID: String) async throws -> MemoryReceipt {
         try checkMemories(relationshipID, ownerID: ownerID)
-        if let existing = memoryPhotos.first(where: { $0.sourcePlanID == planID }) {
-            return .init(id: existing.id, existing: true)
+        if let prior = memoryPhotos.first(where: { $0.id == uploadID }) {
+            guard prior.sourcePlanID == sourcePlanID else { throw LockedInError.memoryChanged }
+            return .init(id: prior.id, existing: nil)
         }
-        guard let plan = plans.first(where: { $0.id == planID }), plan.status == .done else {
-            throw LockedInError.planChanged
+        let date: Date?
+        if let sourcePlanID {
+            if let existing = memoryPhotos.first(where: { $0.sourcePlanID == sourcePlanID }) {
+                return .init(id: existing.id, existing: true)
+            }
+            guard let plan = plans.first(where: { $0.id == sourcePlanID }), plan.status == .done else {
+                throw LockedInError.planChanged
+            }
+            date = plan.calendarDate
+        } else {
+            date = nil
         }
-        guard memoryImages[uploadID] == nil else { throw LockedInError.memoryChanged }
+        guard memoryPhotos.count < 24 else { throw LockedInError.memoryShelfFull }
         memoryImages[uploadID] = photo.jpeg
-        memoryPhotos.insert(.init(id: uploadID, title: title, sourcePlanID: planID, calendarDate: plan.calendarDate, yours: true), at: 0)
+        memoryPhotos.insert(.init(id: uploadID, title: title, sourcePlanID: sourcePlanID, calendarDate: date, yours: true), at: 0)
         return .init(id: uploadID, existing: nil)
     }
 

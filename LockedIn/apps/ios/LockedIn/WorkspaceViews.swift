@@ -376,6 +376,7 @@ extension LockedInError {
         case .inviteUnavailable: "A new invitation can’t be sent right now."
         case .lockInChanged: "This Lock In request changed. Refresh the chat before trying again."
         case .planChanged: "This plan changed. Check the latest details before trying again."
+        case .invalidMemoryTitle: "Give this memory a name of up to 80 characters."
         case .invalidMemoryPhoto: "Couldn’t prepare that photo. Try a different still image."
         case .memoryShelfFull: "This space can hold 24 photos. You can manage your photos on the web."
         case .memoryChanged: "This photo was already saved. Check Memories."

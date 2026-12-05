@@ -18,12 +18,19 @@ public struct TogetherMemory: Decodable, Identifiable, Equatable, Sendable {
         self.yours = yours
     }
 
+    public static let titleLimit = 80
+
+    public static func normalizedTitle(_ title: String) -> String? {
+        let trimmed = MessageText.trimmed(title)
+        guard !trimmed.isEmpty, !trimmed.utf16.contains(0), trimmed.utf16.count <= titleLimit else { return nil }
+        return trimmed
+    }
+
     public static func title(forPlan title: String) -> String {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        var units = Array(trimmed.utf16.prefix(80))
+        let trimmed = MessageText.trimmed(title)
+        var units = Array(trimmed.utf16.prefix(titleLimit))
         if let last = units.last, (0xd800...0xdbff).contains(last) { units.removeLast() }
-        let limited = String(decoding: units, as: UTF16.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return limited.isEmpty || limited.utf16.contains(0) ? "A memory together" : limited
+        return normalizedTitle(String(decoding: units, as: UTF16.self)) ?? "A memory together"
     }
 
     private enum CodingKeys: String, CodingKey { case id, title, sourcePlanId, day, yours }
@@ -94,6 +101,6 @@ struct MemoryReceipt: Decodable, Equatable, Sendable {
 protocol TogetherMemoryService: Sendable {
     func fetchMemories(relationshipID: UUID, ownerID: String) async throws -> [TogetherMemory]
     func readMemoryPhoto(_ id: UUID, size: MemoryPhotoSize, relationshipID: UUID, ownerID: String) async throws -> Data
-    func sharePlanPhoto(_ photo: PreparedMemoryPhoto, planID: UUID, title: String, uploadID: UUID,
-                        relationshipID: UUID, ownerID: String) async throws -> MemoryReceipt
+    func sharePhoto(_ photo: PreparedMemoryPhoto, title: String, sourcePlanID: UUID?, uploadID: UUID,
+                    relationshipID: UUID, ownerID: String) async throws -> MemoryReceipt
 }

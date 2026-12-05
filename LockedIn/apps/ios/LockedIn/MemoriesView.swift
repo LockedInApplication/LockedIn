@@ -6,6 +6,7 @@ import UIKit
 struct MemoriesView: View {
     let store: LockedInStore
     let relationshipID: UUID
+    let onOpen: (UUID) -> Void
 
     private var accessID: UUID? { store.memories?.accessID(in: relationshipID) }
 
@@ -17,10 +18,11 @@ struct MemoriesView: View {
             Text(store.isSample ? "Sample photos · Changes stay on this device." : "A private place for the photos you’ve shared.")
                 .foregroundStyle(LockedInTheme.muted)
             if let shelf = store.memories, let accessID, let photos = shelf.photos {
+                MemoryPhotoEntry(store: store, relationshipID: relationshipID, accessID: accessID, plan: nil, onOpen: onOpen)
                 if photos.isEmpty {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("No photos yet.").font(.system(.title2, design: .serif))
-                        Text("Save a photo from a completed plan to keep a memory here.")
+                        Text("Add a photo to remember a moment together.")
                             .foregroundStyle(LockedInTheme.muted)
                     }
                     .lockedInCard()
@@ -115,6 +117,29 @@ struct PlanMemorySection: View {
     let relationshipID: UUID
     let plan: TogetherPlan
     let onOpen: (UUID) -> Void
+
+    private var accessID: UUID? { store.memories?.accessID(in: relationshipID) }
+
+    var body: some View {
+        Group {
+            if let accessID, store.memories?.photos != nil {
+                MemoryPhotoEntry(store: store, relationshipID: relationshipID, accessID: accessID, plan: plan, onOpen: onOpen)
+            } else {
+                MemoryLoadState(store: store, relationshipID: relationshipID, fallback: "Couldn’t check for a memory.")
+            }
+        }
+        .lockedInCard()
+        .task(id: accessID) { await store.memories?.load(in: relationshipID) }
+    }
+}
+
+private struct MemoryPhotoEntry: View {
+    let store: LockedInStore
+    let relationshipID: UUID
+    let accessID: UUID
+    let plan: TogetherPlan?
+    let onOpen: (UUID) -> Void
+
     @State private var draft: MemoryDraftRoute?
     @State private var pending: SharedDestination?
 
@@ -123,39 +148,33 @@ struct PlanMemorySection: View {
         let accessID: UUID
     }
 
-    private var accessID: UUID? { store.memories?.accessID(in: relationshipID) }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let shelf = store.memories, let photos = shelf.photos, let accessID {
-                if let photo = photos.first(where: { $0.sourcePlanID == plan.id }) {
-                    NavigationLink(value: TogetherRoute.memory(relationshipID: relationshipID, photoID: photo.id)) {
-                        Label("Open memory", systemImage: "photo")
-                    }
-                    .buttonStyle(LockedInPrimary())
-                } else {
+            if let plan, let photo = store.memories?.photos?.first(where: { $0.sourcePlanID == plan.id }) {
+                NavigationLink(value: TogetherRoute.memory(relationshipID: relationshipID, photoID: photo.id)) {
+                    Label("Open memory", systemImage: "photo")
+                }
+                .buttonStyle(LockedInPrimary())
+            } else {
+                if plan != nil {
                     Text("Keep a photo from this plan in your shared Memories.")
                         .font(.subheadline).foregroundStyle(LockedInTheme.muted)
-                    Button {
-                        draft = .init(accessID: accessID)
-                    } label: {
-                        Label("Save a memory", systemImage: "photo")
-                    }
-                    .buttonStyle(LockedInPrimary())
-                    .disabled(!store.canSavePlanMemory(plan.id, in: relationshipID, accessID: accessID))
                 }
-            } else {
-                MemoryLoadState(store: store, relationshipID: relationshipID, fallback: "Couldn’t check for a memory.")
+                Button {
+                    draft = .init(accessID: accessID)
+                } label: {
+                    Label(plan == nil ? "Add a photo" : "Save a memory", systemImage: "photo")
+                }
+                .buttonStyle(LockedInPrimary())
+                .disabled(!store.canSavePhoto(from: plan, in: relationshipID, accessID: accessID))
             }
         }
-        .lockedInCard()
-        .task(id: accessID) { await store.memories?.load(in: relationshipID) }
         .onChange(of: accessID) { _, _ in
             draft = nil
             pending = nil
         }
         .sheet(item: $draft, onDismiss: openSharedPhoto) { route in
-            PlanMemoryComposer(store: store, relationshipID: relationshipID, plan: plan, accessID: route.accessID) { id in
+            MemoryPhotoComposer(store: store, relationshipID: relationshipID, plan: plan, accessID: route.accessID) { id in
                 pending = .init(photoID: id, accessID: route.accessID)
                 draft = nil
             }
@@ -164,8 +183,8 @@ struct PlanMemorySection: View {
 
     private func openSharedPhoto() {
         defer { pending = nil }
-        guard let pending, accessID == pending.accessID,
-              store.memories?.photos?.contains(where: { $0.id == pending.photoID && $0.sourcePlanID == plan.id }) == true else {
+        guard let pending, store.memories?.accessID(in: relationshipID) == pending.accessID,
+              store.memories?.photos?.contains(where: { $0.id == pending.photoID && $0.sourcePlanID == plan?.id }) == true else {
             return
         }
         onOpen(pending.photoID)
@@ -177,56 +196,91 @@ private struct MemoryDraftRoute: Identifiable {
     let accessID: UUID
 }
 
-private struct PlanMemoryComposer: View {
+private struct MemoryPhotoComposer: View {
     let store: LockedInStore
     let relationshipID: UUID
-    let plan: TogetherPlan
+    let plan: TogetherPlan?
     let accessID: UUID
     let onSaved: (UUID) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
+    @FocusState private var nameFocused: Bool
+    @State private var title: String
     @State private var picked: PhotosPickerItem?
     @State private var selection: Selection?
     @State private var issue: LockedInError?
     @State private var preparing = false
     @State private var sending = false
+    @State private var retryUploadID: UUID?
 
     private struct Selection {
-        let uploadID = UUID()
         let item: PhotosPickerItem
         let photo: PreparedMemoryPhoto
         let preview: UIImage
     }
 
+    init(store: LockedInStore, relationshipID: UUID, plan: TogetherPlan?, accessID: UUID, onSaved: @escaping (UUID) -> Void) {
+        self.store = store
+        self.relationshipID = relationshipID
+        self.plan = plan
+        self.accessID = accessID
+        self.onSaved = onSaved
+        _title = State(initialValue: plan.map { TogetherMemory.title(forPlan: $0.title) } ?? "")
+    }
+
     private var hasAccess: Bool { phase == .active && store.memories?.accessID(in: relationshipID) == accessID }
     private var currentSelection: Selection? { selection?.item == picked ? selection : nil }
+    private var fieldsLocked: Bool { sending || retryUploadID != nil }
+    private var canSubmit: Bool {
+        hasAccess && currentSelection != nil && !preparing && !sending &&
+            TogetherMemory.normalizedTitle(title) != nil &&
+            store.canSavePhoto(from: plan, in: relationshipID, accessID: accessID)
+    }
 
     var body: some View {
         NavigationStack {
             WorkspacePage {
                 if hasAccess {
-                    Text(verbatim: TogetherMemory.title(forPlan: plan.title))
-                        .font(.system(.largeTitle, design: .serif))
-                        .accessibilityAddTraits(.isHeader)
-                    if plan.calendarDate != nil {
-                        Text(plan.calendarCopy).foregroundStyle(LockedInTheme.muted)
+                    if let plan, plan.calendarDate != nil {
+                        Text("Plan date · \(plan.calendarCopy)").foregroundStyle(LockedInTheme.muted)
                     }
-                    Text(store.isSample ? "This photo stays on this device in the sample space."
-                         : "Only you and your partner can see this photo after you share it.")
-                        .foregroundStyle(LockedInTheme.muted)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Name this memory").font(.headline).accessibilityHidden(true)
+                        TextField("Name this memory", text: $title, prompt: Text("Saturday at four"))
+                            .accessibilityLabel("Name this memory")
+                            .textInputAutocapitalization(.sentences)
+                            .submitLabel(.done)
+                            .focused($nameFocused)
+                            .onSubmit { nameFocused = false }
+                            .padding(12)
+                            .frame(minHeight: 48)
+                            .background(LockedInTheme.paper, in: .rect(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(LockedInTheme.rule).allowsHitTesting(false))
+                            .disabled(fieldsLocked)
+                        if MessageText.trimmed(title).utf16.count > TogetherMemory.titleLimit {
+                            Text("Use up to \(TogetherMemory.titleLimit) characters.")
+                                .font(.footnote).foregroundStyle(LockedInTheme.accent)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Photo").font(.headline)
+                        PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
+                            Label(currentSelection == nil ? "Choose a photo" : "Choose a different photo", systemImage: "photo")
+                                .frame(minHeight: 44, alignment: .leading)
+                        }
+                        .disabled(fieldsLocked || preparing)
+                    }
                     if let selection = currentSelection, !preparing {
                         Image(uiImage: selection.preview).resizable().scaledToFit()
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, maxHeight: 260)
                             .clipShape(.rect(cornerRadius: 16))
                             .accessibilityLabel("Selected photo preview")
                     }
-                    PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
-                        Label(currentSelection == nil ? "Choose a photo" : "Choose a different photo", systemImage: "photo")
-                            .frame(minHeight: 44, alignment: .leading)
-                    }
-                    .disabled(sending)
                     if preparing { ProgressView("Preparing photo…") }
+                    Text(store.isSample ? "This photo stays on this device in the sample space."
+                         : "Only you and your partner can see this photo after you share it.")
+                        .font(.footnote).foregroundStyle(LockedInTheme.muted)
                     if let issue {
                         Text(issue == .connection || issue == .unexpectedResponse
                              ? "Couldn’t confirm the save. Try sharing the same photo again."
@@ -235,21 +289,20 @@ private struct PlanMemoryComposer: View {
                     }
                     Button(sending ? "Sharing…" : "Share photo", action: share)
                         .buttonStyle(LockedInPrimary())
-                        .disabled(currentSelection == nil || preparing || sending ||
-                                  !store.canSavePlanMemory(plan.id, in: relationshipID, accessID: accessID))
+                        .disabled(!canSubmit)
                 } else {
                     Text("This memory isn’t available right now.").foregroundStyle(LockedInTheme.muted)
                 }
             }
-            .navigationTitle("Save a memory")
+            .navigationTitle(plan == nil ? "Share a photo" : "Save a memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.disabled(sending)
+                    Button("Cancel", action: cancel).disabled(sending)
                 }
             }
         }
-        .interactiveDismissDisabled(sending)
+        .interactiveDismissDisabled(fieldsLocked)
         .task(id: picked) { await prepare(picked) }
     }
 
@@ -272,19 +325,45 @@ private struct PlanMemoryComposer: View {
     }
 
     private func share() {
-        guard hasAccess, let selection = currentSelection, !sending, !preparing else { return }
+        guard canSubmit, let selection = currentSelection, let title = TogetherMemory.normalizedTitle(title) else { return }
+        let uploadID = retryUploadID ?? UUID()
+        nameFocused = false
         sending = true
         issue = nil
         Task {
             defer { sending = false }
             do {
-                let id = try await store.savePlanMemory(selection.photo, planID: plan.id, uploadID: selection.uploadID,
+                let id: UUID
+                if let plan {
+                    id = try await store.savePlanMemory(selection.photo, planID: plan.id, title: title, uploadID: uploadID,
                                                         in: relationshipID, accessID: accessID)
+                } else {
+                    id = try await store.saveMemory(selection.photo, title: title, uploadID: uploadID,
+                                                    in: relationshipID, accessID: accessID)
+                }
                 if hasAccess { onSaved(id) }
             } catch {
-                if hasAccess { issue = (error as? LockedInError) ?? .unexpectedResponse }
+                if hasAccess {
+                    let failure = (error as? LockedInError) ?? .unexpectedResponse
+                    issue = failure
+                    // A lost response may already have saved the photo. Keep
+                    // the ID, name and image together until the retry is confirmed.
+                    if failure == .connection || failure == .unexpectedResponse { retryUploadID = uploadID }
+                }
             }
         }
+    }
+
+    private func cancel() {
+        dismiss()
+        if retryUploadID != nil { Task { await store.memories?.load(in: relationshipID) } }
+    }
+}
+
+private extension LockedInStore {
+    func canSavePhoto(from plan: TogetherPlan?, in relationshipID: UUID, accessID: UUID) -> Bool {
+        if let plan { return canSavePlanMemory(plan.id, in: relationshipID, accessID: accessID) }
+        return canSaveMemory(in: relationshipID, accessID: accessID)
     }
 }
 

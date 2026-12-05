@@ -169,12 +169,23 @@ import Observation
         await memories?.load(in: relationshipID)
     }
 
+    public func canSaveMemory(in relationshipID: UUID, accessID: UUID) -> Bool {
+        !isBusy && memories?.canShare(in: relationshipID, accessID: accessID) == true
+    }
+
+    public func saveMemory(_ photo: PreparedMemoryPhoto, title: String, uploadID: UUID,
+                           in relationshipID: UUID, accessID: UUID) async throws -> UUID {
+        guard !isBusy, let memories else { throw LockedInError.spaceUnavailable }
+        return try await memories.share(photo, title: title, sourcePlanID: nil, uploadID: uploadID,
+                                       in: relationshipID, accessID: accessID)
+    }
+
     public func canSavePlanMemory(_ planID: UUID, in relationshipID: UUID, accessID: UUID) -> Bool {
-        !isBusy && memories?.canShare(in: relationshipID, accessID: accessID) == true &&
+        canSaveMemory(in: relationshipID, accessID: accessID) &&
             plans?.contains(where: { $0.id == planID && $0.status == .done }) == true
     }
 
-    public func savePlanMemory(_ photo: PreparedMemoryPhoto, planID: UUID, uploadID: UUID,
+    public func savePlanMemory(_ photo: PreparedMemoryPhoto, planID: UUID, title: String? = nil, uploadID: UUID,
                                in relationshipID: UUID, accessID: UUID) async throws -> UUID {
         guard !isBusy, let memories, memories.canShare(in: relationshipID, accessID: accessID) else {
             throw LockedInError.spaceUnavailable
@@ -183,7 +194,8 @@ import Observation
             throw LockedInError.planChanged
         }
         do {
-            return try await memories.share(photo, from: plan, uploadID: uploadID, in: relationshipID, accessID: accessID)
+            return try await memories.share(photo, title: title ?? TogetherMemory.title(forPlan: plan.title),
+                                            sourcePlanID: plan.id, uploadID: uploadID, in: relationshipID, accessID: accessID)
         } catch LockedInError.planChanged {
             if memories.accessID(in: relationshipID) == accessID, !Task.isCancelled { await refresh() }
             throw LockedInError.planChanged

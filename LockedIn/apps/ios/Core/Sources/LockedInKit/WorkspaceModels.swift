@@ -114,7 +114,7 @@ public enum LockedInError: Error, Equatable, Sendable {
     case invalidOrigin, invalidNote, invalidMessage, invalidReport, wrongCredentials, emailNotVerified, sessionExpired
     case accountChanged, spaceUnavailable, connection, tooManyRequests, unexpectedResponse
     case invalidInviteEmail, inviteUnavailable, lockInChanged, planChanged, planNotReady
-    case invalidMemoryPhoto, memoryShelfFull, memoryChanged
+    case invalidMemoryTitle, invalidMemoryPhoto, memoryShelfFull, memoryChanged
 }
 
 public enum NoteText {

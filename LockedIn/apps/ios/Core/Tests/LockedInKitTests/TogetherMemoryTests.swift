@@ -18,8 +18,8 @@ private let memoryPath = "/api/journey/relationships/11111111-1111-4111-8111-111
         let wire = MemoryWire()
         let api = try memoryAPI(wire)
         let photo = try PreparedMemoryPhoto(data: fixtureImage())
-        let receipt = try await api.sharePlanPhoto(photo, planID: memoryPlanID, title: "Coffee and a walk",
-                                                  uploadID: uploadID, relationshipID: memoryPairID, ownerID: "person-a")
+        let receipt = try await api.sharePhoto(photo, title: "Coffee and a walk", sourcePlanID: memoryPlanID,
+                                              uploadID: uploadID, relationshipID: memoryPairID, ownerID: "person-a")
         #expect(receipt.id == uploadID)
         let request = try #require(await wire.requests.last)
         #expect(request.url?.path == memoryPath)
@@ -39,6 +39,100 @@ private let memoryPath = "/api/journey/relationships/11111111-1111-4111-8111-111
         #expect(text.contains("name=\"file\"; filename=\"memory.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n"))
         #expect(text.hasSuffix("\r\n--\(boundary)--\r\n"))
         #expect(body.range(of: photo.jpeg) != nil)
+    }
+
+    @MainActor @Test func anEmptyPlansListDoesNotPreventSharingAPhotoFromMemories() async throws {
+        let wire = MemoryWire()
+        await wire.removeAllPlans()
+        let store = try await signedInForMemories(wire)
+        let shelf = try #require(store.memories)
+        let access = try #require(shelf.accessID(in: memoryPairID))
+        await shelf.load(in: memoryPairID)
+        #expect(store.plans == [])
+        #expect(shelf.photos == [])
+        #expect(store.canSaveMemory(in: memoryPairID, accessID: access))
+        #expect(await wire.uploads.isEmpty)
+        let prepared = try PreparedMemoryPhoto(data: fixtureImage())
+        let id = try await store.saveMemory(prepared, title: "\u{FEFF}  An evening walk  ", uploadID: uploadID,
+                                            in: memoryPairID, accessID: access)
+        #expect(id == uploadID)
+        let saved = try #require(shelf.photos?.first)
+        #expect(saved.title == "An evening walk")
+        #expect(saved.sourcePlanID == nil)
+        #expect(saved.calendarDate == nil)
+        let uploads = await wire.uploads
+        #expect(uploads.count == 1)
+        let request = try #require(uploads.first)
+        #expect(request.url?.path == memoryPath)
+        #expect(request.value(forHTTPHeaderField: "X-Together-Owner") == "person-a")
+        let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        #expect(body.contains("name=\"title\"\r\n\r\nAn evening walk\r\n"))
+        #expect(!body.contains("name=\"sourcePlanId\""))
+        #expect(!body.contains("name=\"envelopeId\""))
+        let partner = try await memoryAPI(wire).fetchMemories(relationshipID: memoryPairID, ownerID: "person-b")
+        #expect(partner.first?.id == id)
+        #expect(partner.first?.title == "An evening walk")
+        #expect(partner.first?.yours == false)
+    }
+
+    @Test(arguments: [" \u{FEFF}\n", "A\u{0}B", String(repeating: "🌿", count: 41)])
+    func anInvalidWebTitleIsRejectedBeforeTheUpload(_ title: String) async throws {
+        let wire = MemoryWire()
+        let prepared = try PreparedMemoryPhoto(data: fixtureImage())
+        let api = try memoryAPI(wire)
+        await #expect(throws: LockedInError.invalidMemoryTitle) {
+            try await api.sharePhoto(prepared, title: title, sourcePlanID: nil, uploadID: uploadID,
+                                     relationshipID: memoryPairID, ownerID: "person-a")
+        }
+        #expect(await wire.uploads.isEmpty)
+    }
+
+    @Test func aStandaloneUploadDoesNotAcceptAnExistingReplyForADifferentPhoto() async throws {
+        let wire = MemoryWire()
+        await wire.partnerWillSaveFirst()
+        let prepared = try PreparedMemoryPhoto(data: fixtureImage())
+        let api = try memoryAPI(wire)
+        await #expect(throws: LockedInError.unexpectedResponse) {
+            try await api.sharePhoto(prepared, title: "An evening walk", sourcePlanID: nil, uploadID: uploadID,
+                                     relationshipID: memoryPairID, ownerID: "person-a")
+        }
+    }
+
+    @MainActor @Test func aLoosePhotoIsNotConfirmedFromAPlanLinkedGalleryReply() async throws {
+        let wire = MemoryWire()
+        await wire.acknowledgeTheWrongPlan()
+        let store = try await signedInForMemories(wire)
+        let shelf = try #require(store.memories)
+        let access = try #require(shelf.accessID(in: memoryPairID))
+        await shelf.load(in: memoryPairID)
+        let prepared = try PreparedMemoryPhoto(data: fixtureImage())
+        await #expect(throws: LockedInError.unexpectedResponse) {
+            try await store.saveMemory(prepared, title: "An evening walk", uploadID: uploadID,
+                                       in: memoryPairID, accessID: access)
+        }
+        #expect(shelf.photos == [])
+    }
+
+    @MainActor @Test func aRateLimitedConfirmationKeepsTheAlreadySavedPhotoRetryable() async throws {
+        let wire = MemoryWire()
+        await wire.rateLimitNextConfirmation()
+        let store = try await signedInForMemories(wire)
+        let shelf = try #require(store.memories)
+        let scope = try #require(shelf.accessID(in: memoryPairID))
+        await shelf.load(in: memoryPairID)
+        let prepared = try PreparedMemoryPhoto(data: fixtureImage())
+        // The POST is acknowledged, but the next gallery read is unavailable.
+        // The composer treats an unconfirmed save as a retry of this same draft.
+        await #expect(throws: LockedInError.unexpectedResponse) {
+            try await store.saveMemory(prepared, title: "Evening walk", uploadID: uploadID,
+                                       in: memoryPairID, accessID: scope)
+        }
+        #expect(shelf.photos == [])
+        #expect(try await store.saveMemory(prepared, title: "Evening walk", uploadID: uploadID,
+                                           in: memoryPairID, accessID: scope) == uploadID)
+        #expect(await wire.uploads.count == 2)
+        #expect(await wire.savedPhotoIDs == [uploadID])
+        #expect(shelf.photos?.map(\.id) == [uploadID])
     }
 
     @Test func theExistingPrivateGalleryAndPhotoRoutesOpenAPartnersPhoto() async throws {
@@ -90,8 +184,8 @@ private let memoryPath = "/api/journey/relationships/11111111-1111-4111-8111-111
         let api = try memoryAPI(wire)
         let photo = try PreparedMemoryPhoto(data: fixtureImage())
         await #expect(throws: LockedInError.memoryShelfFull) {
-            try await api.sharePlanPhoto(photo, planID: memoryPlanID, title: "Coffee and a walk",
-                                        uploadID: uploadID, relationshipID: memoryPairID, ownerID: "person-a")
+            try await api.sharePhoto(photo, title: "Coffee and a walk", sourcePlanID: memoryPlanID,
+                                     uploadID: uploadID, relationshipID: memoryPairID, ownerID: "person-a")
         }
     }
 
@@ -288,7 +382,8 @@ private let memoryPath = "/api/journey/relationships/11111111-1111-4111-8111-111
         #expect(shelf.photos?.map(\.id) == [unrelatedPhotoID])
     }
 
-    @MainActor @Test func anUploadReplyCannotOpenAPhotoAfterLosingAccess() async throws {
+    @MainActor @Test(arguments: [true, false])
+    func anUploadReplyCannotOpenAPhotoAfterLosingAccess(linkedToPlan: Bool) async throws {
         let wire = MemoryWire()
         let store = try await signedInForMemories(wire)
         let shelf = try #require(store.memories)
@@ -297,8 +392,13 @@ private let memoryPath = "/api/journey/relationships/11111111-1111-4111-8111-111
         await wire.holdNext(.upload)
         let prepared = try PreparedMemoryPhoto(data: fixtureImage())
         let share = Task {
-            try await store.savePlanMemory(prepared, planID: memoryPlanID, uploadID: uploadID,
+            if linkedToPlan {
+                try await store.savePlanMemory(prepared, planID: memoryPlanID, uploadID: uploadID,
+                                               in: memoryPairID, accessID: scope)
+            } else {
+                try await store.saveMemory(prepared, title: "An evening walk", uploadID: uploadID,
                                            in: memoryPairID, accessID: scope)
+            }
         }
         await wire.waitForHeldReply()
         store.hidePrivateTogetherContent()
@@ -384,24 +484,33 @@ private actor MemoryWire {
     enum HeldRoute: Equatable { case gallery, upload, media }
     private(set) var requests: [URLRequest] = []
     var uploads: [URLRequest] { requests.filter { $0.url?.path == memoryPath && $0.httpMethod == "POST" } }
+    private(set) var savedPhotoIDs: Set<UUID> = []
     private var photoOwner: String?
     private var photoID: UUID?
+    private var photoTitle = "Coffee by the lake"
+    private var photoPlanID: UUID? = memoryPlanID
     private var uploadResponse: (Data, Int)?
     private var done = true
+    private var hasPlans = true
     private var loseReply = false
     private var partnerWins = false
     private var wrongLink = false
     private var notesDenied = false
     private var galleryDenied = false
+    private var rateLimitConfirmation = false
     private var secondPhoto = false
     private var routeToHold: HeldRoute?
     private var heldReply: CheckedContinuation<Void, Never>?
 
-    func hasPartnerPhoto() { photoID = otherPhotoID; photoOwner = "person-b" }
+    func hasPartnerPhoto() {
+        photoID = otherPhotoID; photoOwner = "person-b"; photoTitle = "Coffee by the lake"; photoPlanID = memoryPlanID
+    }
     func addUnrelatedPhoto() { secondPhoto = true }
     func deletePartnerPhoto() { photoID = nil }
     func denyGallery() { galleryDenied = true }
+    func rateLimitNextConfirmation() { rateLimitConfirmation = true }
     func makePlanIncomplete() { done = false }
+    func removeAllPlans() { hasPlans = false }
     func loseFirstUploadReply() { loseReply = true }
     func partnerWillSaveFirst() { partnerWins = true }
     func acknowledgeTheWrongPlan() { wrongLink = true }
@@ -426,11 +535,14 @@ private actor MemoryWire {
             return json(#"{"user":{"id":"person-a","emailVerified":true}}"#)
         case ("/api/auth/sign-out", "POST"): return json("{}")
         case ("/api/journey/overview", "GET"):
+            let plans = hasPlans ? """
+                [{"id":"22222222-2222-4222-8222-222222222222","title":"Coffee and a walk",
+                  "day":"2026-12-02","status":"\(done ? "DONE" : "ACCEPTED")","version":2,"yours":true,"proposerName":"Avery"}]
+                """ : "[]"
             return json("""
                 {"user":{"id":"person-a","name":"Avery","email":"avery@example.test"},
                  "relationship":{"id":"11111111-1111-4111-8111-111111111111","isMutuallyLockedIn":true,"partner":{"name":"Sam"}},
-                 "simplePlans":[{"id":"22222222-2222-4222-8222-222222222222","title":"Coffee and a walk",
-                   "day":"2026-12-02","status":"\(done ? "DONE" : "ACCEPTED")","version":2,"yours":true,"proposerName":"Avery"}]}
+                 "simplePlans":\(plans)}
                 """)
         case ("/api/journey/relationships/11111111-1111-4111-8111-111111111111/home-notes", "GET"):
             return notesDenied ? json("{}", status: 404) : json(#"{"yours":null,"partner":null}"#)
@@ -440,21 +552,34 @@ private actor MemoryWire {
                 hasPartnerPhoto()
                 return json(#"{"id":"44444444-4444-4444-8444-444444444444","existing":true}"#)
             }
-            photoID = uploadID
-            photoOwner = "person-a"
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            guard let id = multipartField("id", in: body).flatMap(UUID.init(uuidString:)),
+                  let title = multipartField("title", in: body) else { return json("{}", status: 400) }
+            if savedPhotoIDs.insert(id).inserted {
+                photoID = id
+                photoOwner = "person-a"
+                photoTitle = title
+                photoPlanID = multipartField("sourcePlanId", in: body).flatMap(UUID.init(uuidString:))
+            }
             if loseReply { loseReply = false; throw LockedInError.connection }
             await holdReplyIfNeeded(.upload)
-            return json(#"{"id":"33333333-3333-4333-8333-333333333333"}"#, status: 201)
+            return json("{\"id\":\"\(id.uuidString)\"}", status: 201)
         case (memoryPath, "GET"):
             if galleryDenied { return json(#"{"error":"This memory is not available."}"#, status: 404) }
+            if rateLimitConfirmation, !savedPhotoIDs.isEmpty {
+                rateLimitConfirmation = false
+                return json("{}", status: 429)
+            }
             let owner = photoOwner == request.value(forHTTPHeaderField: "X-Together-Owner")
             var records: [String] = []
             if let photoID {
-                records.append("""
-                    {"id":"\(photoID)","title":"Coffee by the lake","day":"2026-12-02",
-                     "sourcePlanId":"\(wrongLink ? otherPhotoID : memoryPlanID)","yours":\(owner),
-                     "width":180,"height":120,"createdAt":"2026-12-03T17:00:00Z","envelopeId":null,"pins":[]}
-                    """)
+                var record: [String: Any] = ["id": photoID.uuidString, "title": photoTitle, "yours": owner, "width": 180,
+                                             "height": 120, "createdAt": "2026-12-03T17:00:00Z", "envelopeId": NSNull(), "pins": []]
+                if let link = wrongLink ? otherPhotoID : photoPlanID {
+                    record["sourcePlanId"] = link.uuidString
+                    record["day"] = "2026-12-02"
+                }
+                records.append(String(decoding: try JSONSerialization.data(withJSONObject: record), as: UTF8.self))
             }
             if secondPhoto {
                 records.append("""
@@ -478,6 +603,11 @@ private actor MemoryWire {
         guard routeToHold == route else { return }
         routeToHold = nil
         await withCheckedContinuation { heldReply = $0 }
+    }
+
+    private func multipartField(_ name: String, in body: String) -> String? {
+        body.components(separatedBy: "name=\"\(name)\"\r\n\r\n").dropFirst().first?
+            .components(separatedBy: "\r\n--").first
     }
 
     private func json(_ body: String, status: Int = 200) -> (Data, Int) { (Data(body.utf8), status) }

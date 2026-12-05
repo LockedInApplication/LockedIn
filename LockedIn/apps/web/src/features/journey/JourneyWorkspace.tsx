@@ -41,6 +41,8 @@ import { useTogetherMemories } from "@/features/memories/use-together-memories";
 import { useTogetherHomeNotes } from "@/features/together-notes/use-together-home-notes";
 import RoomToTalk from "@/features/room-to-talk/RoomToTalk";
 import OurWeekTogether from "./components/OurWeekTogether";
+import LittlePalRoom from "./components/LittlePalRoom";
+import TogetherLetter from "./components/TogetherLetter";
 import { togetherPlanHref } from "./together-home";
 
 type Notice = { tone: "success" | "error"; message: string; reviewDiscovery?: boolean } | null;
@@ -96,7 +98,7 @@ export default function JourneyWorkspace() {
   const notes = useTogetherHomeNotes({
     userId: overview?.user.id,
     relationshipId: overview?.relationship?.id,
-    visible: lockedTogether && !invitationReference && !invitationManagerOpen && activeView === "home",
+    visible: lockedTogether && !invitationReference && !invitationManagerOpen && (activeView === "home" || activeView === "little-pal"),
     revision: quietRevision,
     onExpired,
   });
@@ -244,7 +246,7 @@ export default function JourneyWorkspace() {
   }
   const isHome = Boolean(overview.relationship && activeView === "home");
   const isRoom = activeView === "room-to-talk";
-  const compactView = ["talk", "check-ins", "conversations", "options", "room-to-talk", "our-week"].includes(activeView);
+  const compactView = ["talk", "check-ins", "conversations", "options", "room-to-talk", "our-week", "little-pal"].includes(activeView);
   const back = workspaceBack(activeView, fromOurWeek ? ourWeekSource : undefined);
   const keepWeekReturn = fromOurWeek ? ourWeekDetailHref : (href: string) => href;
   const chatId = overview.messaging?.enabled ? overview.messaging.conversationId : null;
@@ -317,7 +319,7 @@ export default function JourneyWorkspace() {
 
   return (
     <MemberChrome key={overview.user.id} {...chrome}>
-      <main className={`${styles.main} ${!overview.relationship && !suggestionReference ? togetherStyles.welcomeMain : ""} ${compactView?conversationStyles.compactMain:''} ${isHome?guidanceStyles.home:''} ${showAtlas ? styles.atlasMain : ""}`} onChangeCapture={activeView === "memories" || isRoom ? undefined : ()=>setDirty(true)}>
+      <main className={`${styles.main} ${!overview.relationship && !suggestionReference ? togetherStyles.welcomeMain : ""} ${compactView?conversationStyles.compactMain:''} ${isHome?guidanceStyles.home:''} ${showAtlas ? styles.atlasMain : ""}`} onChangeCapture={activeView === "memories" || activeView === "little-pal" || isRoom ? undefined : ()=>setDirty(true)}>
         {!suggestionReference && overview.relationship && !isHome ? <div className={togetherStyles.workspaceToolbar}>
           <Link className={togetherStyles.workspaceBack} href={workspaceHref(back.view)}
             onNavigate={event => { event.preventDefault(); openWorkspaceDestination(workspaceHref(back.view)); }}>
@@ -405,6 +407,13 @@ export default function JourneyWorkspace() {
             busy={busy}
             runAction={runAction}
           />
+        ) : activeView === "little-pal" ? (
+          lockedTogether ? <LittlePalRoom key={`${overview.user.id}:${overview.relationship.id}`}
+            relationshipId={overview.relationship.id} ownerId={overview.user.id} plans={overview.simplePlans ?? []}
+            onExpired={onExpired} letter={<TogetherLetter notes={notes} busy={busy} onBusy={setBusy}
+              partnerName={overview.relationship.partner.name} gallery={null} now={Date.now()}
+              onDirty={setDirty} onNavigate={openWorkspaceDestination} />} />
+            : <SectionHeading title="Our Little Pal" detail="Your den opens when you both choose to lock in." />
         ) : activeView === "our-week" ? (
           lockedTogether ? <OurWeekTogether key={`${overview.user.id}:${overview.relationship.id}`}
             relationshipId={overview.relationship.id} userId={overview.user.id} partnerName={overview.relationship.partner.name}

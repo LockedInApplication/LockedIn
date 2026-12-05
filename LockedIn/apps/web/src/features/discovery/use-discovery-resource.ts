@@ -14,5 +14,6 @@ export function useDiscoveryResource<T>(owner:string,key:string,load:(signal:Abo
   },[owner,key,load,revision,refreshRevision]);
   const install=useCallback((value:T)=>{resource.current?.dispose();setState({owner,key,value});setFailure(null);},[owner,key]);
   const retry=useCallback(()=>setRevision(value=>value+1),[]);
-  return{value:currentDiscoveryValue(owner,key,state),error:currentDiscoveryValue(owner,key,failure),retry,install};
+  const cancel=useCallback(()=>resource.current?.dispose(),[]);
+  return{value:currentDiscoveryValue(owner,key,state),error:currentDiscoveryValue(owner,key,failure),retry,install,cancel};
 }

@@ -1,0 +1,173 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useDiscoveryResource } from "@/features/discovery/use-discovery-resource";
+import type { SimplePlan } from "@/features/roadmap/roadmap.types";
+import { JourneyApiError, journeyRequest } from "../journey.client";
+import styles from "./little-pal-room.module.scss";
+
+type Adoption = { name: string; version: number; yours: boolean };
+type Space = {
+  pet: { species: "FOX"; name: string } | null;
+  adoptionVersion?: number;
+  adoptionProposal?: Adoption | null;
+  startDay: string | null;
+  proposal: { day: string; version: number; yours: boolean } | null;
+};
+type Action = { action: "proposeAdoption"; name: string; version: number }
+  | { action: "confirmAdoption" | "withdrawAdoption" | "confirmDay"; version: number }
+  | { action: "proposeDay"; day: string };
+
+export function LittlePalAdoption({ proposal, version, busy, save }: {
+  proposal?: Adoption | null; version: number; busy: boolean; save: (action: Action) => void;
+}) {
+  const [name, setName] = useState("");
+  return <section className={styles.panel} aria-label="Adopt a fox">
+    <h2>Adopt a fox together</h2>
+    <p>Your fox moves in after you both agree.</p>
+    {proposal ? <p>{proposal.yours ? `Waiting for your partner to agree on ${proposal.name}.` :
+      `Your partner suggested ${proposal.name}.`}</p> : null}
+    {proposal ? <button type="button" disabled={busy} onClick={() => save({
+      action: proposal.yours ? "withdrawAdoption" : "confirmAdoption", version: proposal.version,
+    })}>{proposal.yours ? "Withdraw request" : `Adopt ${proposal.name} together`}</button> : null}
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (!busy && name.trim()) save({ action: "proposeAdoption", name: name.trim(), version });
+    }}>
+      <label>Fox name <input required maxLength={32} value={name} onChange={event => setName(event.target.value)} disabled={busy} /></label>
+      <button disabled={busy || !name.trim()}>{proposal ? "Suggest a different name" : "Suggest adopting a fox"}</button>
+    </form>
+  </section>;
+}
+
+const dateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const startDateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const dayFormat = (day: string) => dateLabel.format(new Date(`${day}T00:00:00Z`));
+const startDateFormat = (day: string) => startDateLabel.format(new Date(`${day}T00:00:00Z`));
+function summaries(space: Space, plans: SimplePlan[], now: Date) {
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+  const utcToday = now.toISOString().slice(0, 10);
+  const next = plans.flatMap(plan => plan.status === "ACCEPTED" && plan.day && plan.day >= today ? [plan.day] : []).sort()[0];
+  const count = space.startDay ? (Date.parse(utcToday) - Date.parse(space.startDay)) / 86_400_000 : NaN;
+  return { next, count: Number.isInteger(count) && count >= 0 ? count : null };
+}
+
+export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired }: {
+  ownerId: string; relationshipId: string; plans: SimplePlan[]; letter: ReactNode; onExpired: () => void;
+}) {
+  const [showLetter, setShowLetter] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [day, setDay] = useState("");
+  const [greeting, setGreeting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const [revoked, setRevoked] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const endpoint = `/api/journey/relationships/${encodeURIComponent(relationshipId)}/little-pal`;
+  const read = useCallback(async (signal: AbortSignal) => {
+    try {
+      const fresh = await journeyRequest<Space>(endpoint, { signal, cache: "no-store", headers: { "X-Together-Owner": ownerId } });
+      if (!signal.aborted) setRevoked(false);
+      return fresh;
+    } catch (error) {
+      if (!signal.aborted && error instanceof JourneyApiError && [401, 403, 404, 409].includes(error.status)) {
+        request.current?.abort();
+        request.current = null;
+        setBusy(false);
+        setRevoked(true);
+        setShowLetter(false);
+        setSettings(false);
+        if (error.status === 401) onExpired();
+      }
+      throw error;
+    }
+  }, [endpoint, ownerId, onExpired]);
+  const { value, error, retry, install, cancel } = useDiscoveryResource<Space | null>(ownerId, endpoint, read);
+  useEffect(() => () => request.current?.abort(), [ownerId, endpoint]);
+  useEffect(() => {
+    if (busy || revoked) return;
+    const visible = () => { if (!document.hidden && !request.current) retry(); };
+    const timer = window.setInterval(visible, 15_000);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [retry, busy, revoked]);
+  useEffect(() => {
+    if (!greeting) return;
+    const timer = window.setTimeout(() => setGreeting(false), 1100);
+    return () => window.clearTimeout(timer);
+  }, [greeting]);
+
+  async function save(action: Action) {
+    if (request.current || !value || error || revoked) return;
+    const controller = new AbortController();
+    request.current = controller;
+    cancel();
+    setBusy(true);
+    setFailure("");
+    try {
+      const saved = await journeyRequest<Space>(endpoint, { method: "POST", signal: controller.signal,
+        headers: { "X-Together-Owner": ownerId }, body: JSON.stringify(action) });
+      if (!controller.signal.aborted) install(saved);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      if (cause instanceof JourneyApiError && cause.status === 401) { install(null); setRevoked(true); onExpired(); }
+      if (cause instanceof JourneyApiError && [403, 404].includes(cause.status)) { install(null); setRevoked(true); }
+      if (cause instanceof JourneyApiError && cause.status === 409) {
+        // A conflict may come from an account switch. Hide the den while rechecking.
+        setRevoked(true);
+        try { const fresh = await read(controller.signal); if (!controller.signal.aborted) install(fresh); }
+        catch { if (!controller.signal.aborted) { install(null); setRevoked(true); } }
+      }
+      if (!controller.signal.aborted) setFailure(cause instanceof Error ? cause.message : "Couldn’t save. Try again.");
+    } finally {
+      if (request.current === controller) request.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  if (error || revoked || !value) return <section className={styles.room}>
+    <h1>Our Little Pal</h1>
+    {error || revoked ? <><p role="alert">{error ?? "Your room needs to be checked again."}</p>
+      <button disabled={busy} onClick={retry}>Check again</button></>
+      : <p role="status">Opening your den…</p>}
+  </section>;
+  const { next, count } = summaries(value, plans, new Date());
+  const artwork = value.pet ? "fox" : "empty";
+  return <section className={styles.room}>
+    <header><div><p className={styles.eyebrow}>Our Little Pal</p><h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1></div>
+      <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button></header>
+    <div className={styles.scene}>
+      {value.pet ? <button className={styles.fox} aria-label={`Say hello to ${value.pet.name}`} onClick={() => setGreeting(true)}>
+        <img alt="" src="/little-pal/fox.jpg" />
+        <img alt="" className={styles.awake} data-awake={greeting} src="/little-pal/awake.jpg" />
+        {greeting ? <span aria-hidden="true">♥</span> : null}
+      </button> : <img alt="A cozy den waiting for your fox" src={`/little-pal/${artwork}.jpg`} />}
+      <button className={styles.envelope} aria-label="Open Together notes" onClick={() => setShowLetter(true)}>✉</button>
+    </div>
+    {failure ? <p role="alert">{failure}</p> : null}
+    {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>
+      : <LittlePalAdoption proposal={value.adoptionProposal} version={value.adoptionVersion} busy={busy} save={save} />}
+    <button className={styles.primary} onClick={() => setShowLetter(true)}>Leave a little note</button>
+    {showLetter ? letter : null}
+    <div className={styles.dates}><div>Next Date<strong>{next ? dayFormat(next) : "Nothing planned"}</strong></div>
+      <div>Days Together<strong>{count === null ? "No start date yet" : `${count.toLocaleString()} ${count === 1 ? "day" : "days"}`}</strong></div></div>
+    {value.proposal && !value.proposal.yours && !settings ? <button onClick={() => setSettings(true)}>Review your partner’s start date</button> : null}
+    {settings ? <section className={styles.panel} aria-label="Little Pal settings">
+      <h2>Days Together</h2>
+      {value.startDay ? <p>Confirmed start date: {startDateFormat(value.startDay)}.</p> : null}
+      {value.proposal ? <p>{value.proposal.yours ? "Waiting for your partner to confirm " : "Your partner suggested "}
+        {startDateFormat(value.proposal.day)}.</p> : null}
+      {value.proposal && !value.proposal.yours ? <button disabled={busy} onClick={() => {
+        if (value.proposal) void save({ action: "confirmDay", version: value.proposal.version });
+      }}>Confirm {startDateFormat(value.proposal.day)}</button> : null}
+      <form onSubmit={event => { event.preventDefault(); if (day) void save({ action: "proposeDay", day }); }}>
+        <label>Your start date <input type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)}
+          value={day} onChange={event => setDay(event.target.value)} disabled={busy}/></label>
+        <button disabled={busy || !day || day === value.startDay || day === value.proposal?.day}>Suggest this date</button>
+      </form>
+    </section> : null}
+  </section>;
+}

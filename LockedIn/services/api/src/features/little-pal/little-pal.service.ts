@@ -1,12 +1,17 @@
 import type { LittlePal, Prisma } from "../../../generated/prisma/client.js";
 import { withLockedTogether } from "../relationships/locked-together.service.js";
+import { persistTask } from "../notifications/notification.service.js";
+import { notificationBroker } from "../notifications/notification.broker.js";
+
+const adoptionAlert = "LITTLE_PAL_ADOPTION";
+const dateAlert = "LITTLE_PAL_DATE";
 
 export type LittlePalAction =
   | { action: "adopt"; name: string }
   | { action: "proposeAdoption"; name: string; version: number }
   | { action: "confirmAdoption" | "withdrawAdoption"; version: number }
   | { action: "proposeDay"; day: string }
-  | { action: "confirmDay"; version: number };
+  | { action: "confirmDay" | "withdrawDay"; version: number };
 
 export class LittlePalUnavailable extends Error {
   constructor() { super("Our Little Pal isn’t available in this space."); }
@@ -42,7 +47,8 @@ export async function readLittlePal(relationshipId: string, actorId: string) {
 }
 
 export async function saveLittlePal(relationshipId: string, actorId: string, command: LittlePalAction) {
-  const { value } = await withLockedTogether(relationshipId, actorId, unavailable, async (tx, partnerId) => {
+  let refresh = false;
+  const { value, partnerId } = await withLockedTogether(relationshipId, actorId, unavailable, async (tx, partnerId) => {
     const where = { relationshipId };
     const row = await tx.littlePal.findUnique({ where });
     let update: Prisma.LittlePalUncheckedUpdateInput;
@@ -77,13 +83,30 @@ export async function saveLittlePal(relationshipId: string, actorId: string, com
         }
         update = { startDay: row.proposedDay, proposedDay: null, proposedById: null };
         break;
+      case "withdrawDay":
+        if (!row?.proposedDay || row.proposedById !== actorId || row.proposalVersion !== command.version) {
+          throw new LittlePalChanged();
+        }
+        update = { proposedDay: null, proposedById: null };
+        break;
     }
-    if (row) return view(await tx.littlePal.update({ where, data: update }), actorId);
     // The pair lock serializes creation with adoption, proposals, account deletion and leaving.
     const create = command.action === "proposeAdoption" ? { adoptionName: command.name, adoptionById: actorId, adoptionVersion: 1 }
       : command.action === "proposeDay" ? { proposedDay: command.day, proposedById: actorId, proposalVersion: 1 } : null;
-    if (!create) throw new LittlePalChanged();
-    return view(await tx.littlePal.create({ data: { relationshipId, ...create } }), actorId);
+    if (!row && !create) throw new LittlePalChanged();
+    const saved = row ? await tx.littlePal.update({ where, data: update })
+      : await tx.littlePal.create({ data: { relationshipId, ...create! } });
+    const kind = command.action.endsWith("Adoption") ? adoptionAlert : dateAlert;
+    await tx.notification.updateMany({ where: { relationshipId, kind, resolvedAt: null }, data: { resolvedAt: new Date() } });
+    if (command.action === "proposeDay" || command.action === "proposeAdoption") {
+      const revision = kind === dateAlert ? saved.proposalVersion : saved.adoptionVersion;
+      const key = JSON.stringify([partnerId, kind, relationshipId, revision]);
+      await persistTask(tx, { recipientId: partnerId, relationshipId, kind, entityId: relationshipId,
+        wordKey: null, eventKey: key });
+    }
+    refresh = true;
+    return view(saved, actorId);
   });
+  if (refresh) for (const id of [actorId, partnerId]) notificationBroker.publish(id, false);
   return value;
 }

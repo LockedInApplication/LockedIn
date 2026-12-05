@@ -16,7 +16,7 @@ type Space = {
   proposal: { day: string; version: number; yours: boolean } | null;
 };
 type Action = { action: "proposeAdoption"; name: string; version: number }
-  | { action: "confirmAdoption" | "withdrawAdoption" | "confirmDay"; version: number }
+  | { action: "confirmAdoption" | "withdrawAdoption" | "confirmDay" | "withdrawDay"; version: number }
   | { action: "proposeDay"; day: string };
 
 export function LittlePalAdoption({ proposal, version, busy, save }: {
@@ -44,6 +44,17 @@ export function LittlePalAdoption({ proposal, version, busy, save }: {
 const dateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const startDateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const dayFormat = (day: string) => dateLabel.format(new Date(`${day}T00:00:00Z`));
+export function dateSubmission(day: string, confirmed: string | null, pending: string | null, busy: boolean) {
+  const reason = busy ? "Sending your request…" : !day ? "Pick a start date first."
+    : day === confirmed ? "Choose a different date to request a change."
+    : day === pending ? "This date is already waiting for approval." : null;
+  return { disabled: reason !== null, label: confirmed || pending ? "Send for approval" : "Suggest this date", reason };
+}
+
+function localCalendarDay(now: Date) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(value => String(value).padStart(2, "0")).join("-");
+}
 const startDateFormat = (day: string) => startDateLabel.format(new Date(`${day}T00:00:00Z`));
 function summaries(space: Space, plans: SimplePlan[], now: Date) {
   const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
@@ -171,10 +182,20 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
       {value.proposal && !value.proposal.yours ? <button disabled={busy} onClick={() => {
         if (value.proposal) void save({ action: "confirmDay", version: value.proposal.version });
       }}>Confirm {startDateFormat(value.proposal.day)}</button> : null}
-      <form onSubmit={event => { event.preventDefault(); if (day) void save({ action: "proposeDay", day }); }}>
-        <label>Your start date <input type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)}
+      {value.proposal?.yours ? <button disabled={busy} onClick={() => {
+        if (value.proposal) void save({ action: "withdrawDay", version: value.proposal.version });
+      }}>Withdraw date request</button> : null}
+      {value.startDay ? <h3>Change start date</h3> : null}
+      <form onSubmit={event => { event.preventDefault();
+        if (!dateSubmission(day, value.startDay, value.proposal?.day ?? null, busy).disabled) void save({ action: "proposeDay", day });
+      }}>
+        <label>Your start date <input type="date" required min="1900-01-01" max={localCalendarDay(new Date())}
           value={day} onChange={event => setDay(event.target.value)} disabled={busy}/></label>
-        <button disabled={busy || !day || day === value.startDay || day === value.proposal?.day}>Suggest this date</button>
+        <button disabled={dateSubmission(day, value.startDay, value.proposal?.day ?? null, busy).disabled}>
+          {dateSubmission(day, value.startDay, value.proposal?.day ?? null, busy).label}
+        </button>
+        <p aria-live="polite">{dateSubmission(day, value.startDay, value.proposal?.day ?? null, busy).reason ??
+          "Your partner needs to approve this date before it takes effect."}</p>
       </form>
     </section> : null}
   </section>;

@@ -20,7 +20,8 @@ const action = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("confirmAdoption"), version: version.min(1) }),
   z.strictObject({ action: z.literal("withdrawAdoption"), version: version.min(1) }),
   z.strictObject({ action: z.literal("proposeDay"), day: calendarDay }),
-  z.strictObject({ action: z.literal("confirmDay"), version: z.number().int().min(1).max(2_000_000_000) }),
+  z.strictObject({ action: z.literal("confirmDay"), version: version.min(1) }),
+  z.strictObject({ action: z.literal("withdrawDay"), version: version.min(1) }),
 ]);
 
 function route(write: boolean) {

@@ -72,6 +72,8 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     ]);
     expect(proposed.map(x => x.statusCode).sort()).toEqual([200, 409]);
     const [owner, reviewer] = proposed[0].statusCode === 200 ? [a, b] : [b, a];
+    expect((await db.notification.findMany({ where: { relationshipId: space, kind: "LITTLE_PAL_ADOPTION" } }))
+      .map(alert => alert.recipientId)).toEqual([reviewer.id]);
     expect((await get(reviewer, space)).json()).toMatchObject({ pet: null, adoptionProposal: { yours: false, version: 1 } });
     expect((await post(owner, space, { action: "confirmAdoption", version: 1 })).statusCode).toBe(409);
     expect((await post(reviewer, space, { action: "withdrawAdoption", version: 1 })).statusCode).toBe(409);
@@ -93,6 +95,9 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     expect(proposed.statusCode).toBe(200);
     expect(proposed.json()).toEqual({ ...empty, proposal: { day: "2024-02-28", version: 1, yours: true } });
     expect((await get(b, space)).json().proposal).toEqual({ day: "2024-02-28", version: 1, yours: false });
+    await post(a, space, { action: "proposeDay", day: "2024-02-28" });
+    const alerts = await db.notification.findMany({ where: { relationshipId: space, kind: "LITTLE_PAL_DATE" } });
+    expect(alerts.map(alert => alert.recipientId)).toEqual([b.id]);
     expect((await post(a, space, { action: "confirmDay", version: 1 })).statusCode).toBe(409);
     const replaced = await post(a, space, { action: "proposeDay", day: "2024-02-29" });
     expect(replaced.json().proposal).toEqual({ day: "2024-02-29", version: 2, yours: true });
@@ -101,6 +106,13 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     expect(confirmed.json()).toEqual({ ...empty, startDay: "2024-02-29" });
     await post(a, space, { action: "proposeDay", day: "2024-03-01" });
     expect((await get(b, space)).json()).toEqual({ ...empty, startDay: "2024-02-29", proposal: { day: "2024-03-01", version: 3, yours: false } });
+    expect((await post(b, space, { action: "withdrawDay", version: 3 })).statusCode).toBe(409);
+    expect((await post(a, space, { action: "withdrawDay", version: 2 })).statusCode).toBe(409);
+    const withdrawn = await post(a, space, { action: "withdrawDay", version: 3 });
+    expect(withdrawn.statusCode).toBe(200);
+    expect(withdrawn.json()).toEqual({ ...empty, startDay: "2024-02-29" });
+    expect(await db.notification.count({ where: { relationshipId: space, kind: "LITTLE_PAL_DATE", resolvedAt: null } })).toBe(0);
+    expect((await post(b, space, { action: "confirmDay", version: 3 })).statusCode).toBe(409);
   });
 
   it("revokes both partners on block and leave, then erases the pair record on account deletion", async () => {

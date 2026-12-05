@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { LittlePalAdoption } from "./LittlePalRoom";
+import { LittlePalAdoption, dateSubmission } from "./LittlePalRoom";
 import { getWorkspaceView, workspaceBack } from "../journey.navigation";
 
 test("the private room has a dedicated destination and returns to Together", () => {
@@ -15,4 +15,12 @@ test("only the receiving partner gets a confirmation control", () => {
   expect(markup(true)).not.toContain("Adopt Maple together");
   expect(markup(false)).toContain("Adopt Maple together");
   expect(markup(false)).not.toContain("Withdraw request");
+});
+
+test("a different date can be sent for approval without replacing the confirmed date", () => {
+  expect(dateSubmission("2024-02-29", "2024-02-28", null, false)).toEqual({
+    disabled: false, label: "Send for approval", reason: null,
+  });
+  expect(dateSubmission("2024-02-28", "2024-02-28", null, false).reason)
+    .toBe("Choose a different date to request a change.");
 });

@@ -100,7 +100,8 @@ export default function LittlePalGame({ endpoint, ownerId, onFed }: {
         onClick={() => void send("start")}>{board ? "Play again" : "Start a match"}</button>}
     </>}
     {showReward && <section className={styles.gameReward} aria-label="Fox treat">
-      <img src="/little-pal/awake.jpg" alt="Your fox awake in its cozy den" />
+      <img src={fed ? "/little-pal/fed.jpg" : "/little-pal/awake.jpg"}
+        alt={fed ? "Your fox stands smiling under a burst of confetti" : "Your fox awake in its cozy den"} />
       <div>
         <h3>{fed ? "Happy fox!" : "Hooray! A treat for your fox"}</h3>
         <p role="status">{fed ? "Your fox loved the treat you earned together." : "You finished a match together. Time for a little snack!"}</p>

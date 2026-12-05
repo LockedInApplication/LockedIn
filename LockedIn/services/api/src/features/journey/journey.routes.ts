@@ -13,6 +13,7 @@ import { registerNotificationRoutes } from "../notifications/notification.routes
 import { registerMemoryRoutes } from "../memories/memory.routes.js";
 import { registerRoomTalkRoutes } from "../room-to-talk/room-to-talk.routes.js";
 import { registerTogetherNoteRoutes } from "../together-notes/together-note.routes.js";
+import { registerLittlePalRoutes } from "../little-pal/little-pal.routes.js";
 import { registerOurWeekRoutes } from "./our-week.routes.js";
 
 export async function journeyRoutes(server: FastifyInstance) {
@@ -25,6 +26,7 @@ export async function journeyRoutes(server: FastifyInstance) {
   await server.register(registerMemoryRoutes);
   await registerRoomTalkRoutes(server);
   await registerTogetherNoteRoutes(server);
+  await registerLittlePalRoutes(server);
   await registerOurWeekRoutes(server);
 
   server.get("/api/journey/overview", async (request, reply) => {

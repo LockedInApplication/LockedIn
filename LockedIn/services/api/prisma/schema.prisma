@@ -267,9 +267,26 @@ model Relationship {
   togetherPhotos      TogetherPhoto[]
   togetherEnvelopes   TogetherEnvelope[]
   togetherHomeNotes   TogetherHomeNote[]
+  littlePal           LittlePal?
   roomTalkShelves     RoomTalkShelf[]
   roomTalkTopics      RoomTalkTopic[]
   roomTalkRemovedStarterShelves RoomTalkRemovedStarterShelf[]
+}
+
+enum LittlePalSpecies {
+  FOX
+}
+
+model LittlePal {
+  relationshipId String           @id
+  species        LittlePalSpecies?
+  name           String?          @db.VarChar(32)
+  startDay       String?          @db.VarChar(10)
+  proposedDay    String?          @db.VarChar(10)
+  proposedById   String?
+  proposalVersion Int             @default(0)
+
+  relationship Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
 }
 
 model TogetherHomeNote {

@@ -1,0 +1,105 @@
+import { Writable } from "node:stream";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createPerson } from "../discovery/test/discovery.fixtures.js";
+
+vi.mock("../../lib/email.js", () => ({ sendEmail: async () => {}, sendPasswordResetEmail: async () => {} }));
+
+describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in a private Together space", () => {
+  let app: Awaited<ReturnType<typeof import("../../app.js").buildServer>>;
+  let db: typeof import("../../lib/prisma.js").prisma;
+  type Person = Awaited<ReturnType<typeof createPerson>>;
+  const empty = { pet: null, startDay: null, proposal: null };
+
+  beforeAll(async () => {
+    ({ prisma: db } = await import("../../lib/prisma.js"));
+    app = await (await import("../../app.js")).buildServer({
+      logStream: new Writable({ write: (_, __, done) => done() }),
+    });
+  });
+  afterAll(async () => { await app?.close(); await db?.$disconnect(); });
+
+  const path = (space: string) => `/api/journey/relationships/${space}/little-pal`;
+  const headers = (actor: Person, extra = {}) => ({ cookie: actor.cookie, origin: "http://localhost:3001", "x-together-owner": actor.id, ...extra });
+  const get = (actor: Person, space: string, extra = {}) => app.inject({ url: path(space), headers: headers(actor, extra) });
+  const post = (actor: Person, space: string, payload: object, extra = {}) => app.inject({ method: "POST", url: path(space), headers: headers(actor, extra), payload });
+
+  async function pair(locked = true) {
+    const a = await createPerson(), b = await createPerson();
+    const space = await db.relationship.create({ data: {
+      directLockedInAt: locked ? new Date() : null,
+      members: { create: [{ userId: a.id }, { userId: b.id }] },
+    } });
+    return { a, b, space: space.id };
+  }
+
+  it("denies anonymous, unlocked, outsider, mismatched-account and cross-origin requests", async () => {
+    const { a, b, space } = await pair(false);
+    const outsider = await createPerson();
+    expect((await app.inject({ url: path(space) })).statusCode).toBe(401);
+    expect((await get(a, space)).statusCode).toBe(404);
+    expect((await post(a, space, { action: "adopt", name: "Maple" })).statusCode).toBe(404);
+    await db.relationship.update({ where: { id: space }, data: { directLockedInAt: new Date() } });
+    expect((await get(outsider, space)).statusCode).toBe(404);
+    expect((await post(outsider, space, { action: "adopt", name: "Maple" })).statusCode).toBe(404);
+    expect((await get(a, space, { "x-together-owner": b.id })).statusCode).toBe(409);
+    expect((await post(a, space, { action: "adopt", name: "Maple" }, { "x-together-owner": b.id })).statusCode).toBe(409);
+    expect((await post(a, space, { action: "adopt", name: "Maple" }, { origin: "https://unrelated.example" })).statusCode).toBe(403);
+    const allowed = await get(b, space);
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.headers["cache-control"]).toBe("private, no-store");
+    expect(allowed.json()).toEqual(empty);
+  });
+
+  it("adopts one fox for both partners without overwriting a concurrent adoption", async () => {
+    const { a, b, space } = await pair();
+    for (const name of [" ", "x".repeat(33), "Maple\u0000"]) {
+      expect((await post(a, space, { action: "adopt", name })).statusCode).toBe(400);
+    }
+    expect((await post(a, space, { action: "adopt", name: "Maple", species: "CAT" })).statusCode).toBe(400);
+    const adoption = await Promise.all([
+      post(a, space, { action: "adopt", name: " Maple " }),
+      post(b, space, { action: "adopt", name: "Juniper" }),
+    ]);
+    expect(adoption.map(x => x.statusCode).sort()).toEqual([200, 409]);
+    const pet = { species: "FOX", name: adoption[0].statusCode === 200 ? "Maple" : "Juniper" };
+    expect((await get(a, space)).json()).toEqual({ ...empty, pet });
+    expect((await get(b, space)).json()).toEqual({ ...empty, pet });
+  });
+
+  it("commits a start day only when the other partner confirms the current proposal", async () => {
+    const { a, b, space } = await pair();
+    for (const day of ["2025-02-29", "2024-2-29", "2024-02-29T00:00:00Z", "2999-01-01"]) {
+      expect((await post(a, space, { action: "proposeDay", day })).statusCode).toBe(400);
+    }
+    const proposed = await post(a, space, { action: "proposeDay", day: "2024-02-28" });
+    expect(proposed.statusCode).toBe(200);
+    expect(proposed.json()).toEqual({ ...empty, proposal: { day: "2024-02-28", version: 1, yours: true } });
+    expect((await get(b, space)).json().proposal).toEqual({ day: "2024-02-28", version: 1, yours: false });
+    expect((await post(a, space, { action: "confirmDay", version: 1 })).statusCode).toBe(409);
+    const replaced = await post(a, space, { action: "proposeDay", day: "2024-02-29" });
+    expect(replaced.json().proposal).toEqual({ day: "2024-02-29", version: 2, yours: true });
+    expect((await post(b, space, { action: "confirmDay", version: 1 })).statusCode).toBe(409);
+    const confirmed = await post(b, space, { action: "confirmDay", version: 2 });
+    expect(confirmed.json()).toEqual({ ...empty, startDay: "2024-02-29" });
+    await post(a, space, { action: "proposeDay", day: "2024-03-01" });
+    expect((await get(b, space)).json()).toEqual({ ...empty, startDay: "2024-02-29", proposal: { day: "2024-03-01", version: 3, yours: false } });
+  });
+
+  it("revokes both partners on block and leave, then erases the pair record on account deletion", async () => {
+    const { a, b, space } = await pair();
+    expect((await post(a, space, { action: "adopt", name: "Maple" })).statusCode).toBe(200);
+    const blocked = await db.invitationBlock.create({ data: { blockerId: b.id, blockedId: a.id } });
+    expect((await get(a, space)).statusCode).toBe(404);
+    expect((await get(b, space)).statusCode).toBe(404);
+    expect((await post(b, space, { action: "proposeDay", day: "2024-02-29" })).statusCode).toBe(404);
+    await db.invitationBlock.delete({ where: { id: blocked.id } });
+    const left = await app.inject({ method: "POST", url: `/api/journey/relationships/${space}/leave`, headers: headers(a) });
+    expect(left.statusCode).toBe(200);
+    expect((await get(b, space)).statusCode).toBe(404);
+    expect((await post(a, space, { action: "adopt", name: "Another" })).statusCode).toBe(404);
+    const { eraseAccountRows } = await import("../profile/account-deletion.data.js");
+    await db.$transaction(tx => eraseAccountRows(tx, a.id, a.email));
+    const rows = await db.$queryRaw<Array<{ records: number }>>`SELECT count(*)::int AS records FROM "LittlePal" WHERE "relationshipId" = ${space}`;
+    expect(rows[0]?.records).toBe(0);
+  });
+});

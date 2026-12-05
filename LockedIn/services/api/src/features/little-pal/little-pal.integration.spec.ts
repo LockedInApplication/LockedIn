@@ -50,9 +50,10 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     }
     expect((await play(a, { action: "drop", revision: 7, column: 0 })).statusCode).toBe(409);
     const feed = { action: "feed", revision: 8 };
-    const attempts = await Promise.all([play(a, feed), play(b, feed)]);
+    expect((await play(b, feed)).statusCode).toBe(409);
+    const attempts = await Promise.all([play(a, feed), play(a, feed)]);
     expect(attempts.map(result => result.statusCode).sort()).toEqual([200, 409]);
-    expect(attempts.find(result => result.statusCode === 200)?.json()).toMatchObject({ treats: 0, match: { result: 1 } });
+    expect(attempts.find(result => result.statusCode === 200)?.json()).toMatchObject({ treats: 0, feedableTreats: 0, match: { result: 1 } });
   });
 
   it("rejects a half-written adoption proposal at the database boundary", async () => {

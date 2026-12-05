@@ -30,10 +30,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .scene .awake { display: none; } }
 .room .primary { background: #8a2f3e; color: white; }
-.panel, .dates > div { padding: 1rem; border: 1px solid #8a2f3e44; border-radius: 1rem; overflow-wrap: anywhere; }
+.panel, .dates > div, .dates > button { padding: 1rem; border: 1px solid #8a2f3e44; border-radius: 1rem; overflow-wrap: anywhere; }
 .panel { display: grid; gap: .65rem; }
 .panel form { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
 .panel label { display: grid; gap: .35rem; max-width: 100%; }
 .panel input { max-width: 100%; border: 1px solid #8a2f3e; border-radius: .55rem; padding: .4rem; }
 .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .65rem; }
 .dates strong { display: block; font: 500 1.2rem Georgia, serif; margin-top: .25rem; }
+.dates > button { background: transparent; color: inherit; text-align: start; cursor: pointer; }
+.dates > button span { display: block; margin-top: .5rem; text-decoration: underline; }

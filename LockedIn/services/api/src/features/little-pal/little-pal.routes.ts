@@ -1,0 +1,48 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { requireAccountMutationIdentity } from "../../lib/account-mutation-http.js";
+import { requireUser, sendError } from "../../lib/journey-http.js";
+import { LittlePalChanged, LittlePalUnavailable, readLittlePal, saveLittlePal } from "./little-pal.service.js";
+
+const base = "/api/journey/relationships/:relationshipId/little-pal";
+const ownerHeader = "x-together-owner";
+const params = z.strictObject({ relationshipId: z.uuid() });
+const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(day => {
+  if (day < "1900-01-01" || day > new Date().toISOString().slice(0, 10)) return false;
+  const parsed = new Date(`${day}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === day;
+});
+const action = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("adopt"), name: z.string().trim().min(1).max(32).refine(name => !/[\p{Cc}\u2028\u2029]/u.test(name)) }),
+  z.strictObject({ action: z.literal("proposeDay"), day: calendarDay }),
+  z.strictObject({ action: z.literal("confirmDay"), version: z.number().int().min(1).max(2_000_000_000) }),
+]);
+
+function route(write: boolean) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header("Cache-Control", "private, no-store");
+    const actorId = write ? (await requireAccountMutationIdentity(request, reply, ownerHeader))?.userId
+      : (await requireUser(request, reply))?.id;
+    if (!actorId) return;
+    if (!write && request.headers[ownerHeader] !== actorId) {
+      return sendError(reply, 409, "Your account changed. Reload Together before opening Our Little Pal.");
+    }
+    const space = params.safeParse(request.params);
+    if (!space.success) return sendError(reply, 404, new LittlePalUnavailable().message);
+    try {
+      if (!write) return await readLittlePal(space.data.relationshipId, actorId);
+      const input = action.safeParse(request.body);
+      if (!input.success) return sendError(reply, 400, "Check the name or calendar date and try again.");
+      return await saveLittlePal(space.data.relationshipId, actorId, input.data);
+    } catch (error) {
+      if (error instanceof LittlePalUnavailable) return sendError(reply, 404, error.message);
+      if (error instanceof LittlePalChanged) return reply.code(409).send({ error: error.message, code: "LITTLE_PAL_CHANGED" });
+      throw error;
+    }
+  };
+}
+
+export async function registerLittlePalRoutes(server: FastifyInstance) {
+  server.get(base, route(false));
+  server.post(base, { bodyLimit: 1024 }, route(true));
+}

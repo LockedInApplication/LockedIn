@@ -19,6 +19,7 @@ export async function eraseAccountRows(tx: Prisma.TransactionClient, userId: str
   await tx.roomTalkShelf.deleteMany({ where: room });
   await tx.roomTalkRemovedStarterShelf.deleteMany({ where: room });
   await tx.togetherHomeNote.deleteMany({ where: room });
+  await tx.littlePal.deleteMany({ where: room });
   await tx.relationshipInvite.deleteMany({
     where: { inviteeId: null, inviteeEmail: { equals: email, mode: "insensitive" } },
   });

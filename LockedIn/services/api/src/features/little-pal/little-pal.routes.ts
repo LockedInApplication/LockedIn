@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAccountMutationIdentity } from "../../lib/account-mutation-http.js";
 import { requireUser, sendError } from "../../lib/journey-http.js";
-import { LittlePalChanged, LittlePalUnavailable, readLittlePal, saveLittlePal } from "./little-pal.service.js";
+import { LittlePalChanged, LittlePalUnavailable, LittlePalUpdateRequired, readLittlePal, saveLittlePal } from "./little-pal.service.js";
 
 const base = "/api/journey/relationships/:relationshipId/little-pal";
 const ownerHeader = "x-together-owner";
@@ -12,8 +12,13 @@ const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(day => {
   const parsed = new Date(`${day}T00:00:00.000Z`);
   return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === day;
 });
+const petName = z.string().trim().min(1).max(32).refine(name => !/[\p{Cc}\u2028\u2029]/u.test(name));
+const version = z.number().int().min(0).max(2_000_000_000);
 const action = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("adopt"), name: z.string().trim().min(1).max(32).refine(name => !/[\p{Cc}\u2028\u2029]/u.test(name)) }),
+  z.strictObject({ action: z.literal("adopt"), name: petName }),
+  z.strictObject({ action: z.literal("proposeAdoption"), name: petName, version }),
+  z.strictObject({ action: z.literal("confirmAdoption"), version: version.min(1) }),
+  z.strictObject({ action: z.literal("withdrawAdoption"), version: version.min(1) }),
   z.strictObject({ action: z.literal("proposeDay"), day: calendarDay }),
   z.strictObject({ action: z.literal("confirmDay"), version: z.number().int().min(1).max(2_000_000_000) }),
 ]);
@@ -37,6 +42,7 @@ function route(write: boolean) {
     } catch (error) {
       if (error instanceof LittlePalUnavailable) return sendError(reply, 404, error.message);
       if (error instanceof LittlePalChanged) return reply.code(409).send({ error: error.message, code: "LITTLE_PAL_CHANGED" });
+      if (error instanceof LittlePalUpdateRequired) return reply.code(426).send({ error: error.message, code: "LITTLE_PAL_UPDATE_REQUIRED" });
       throw error;
     }
   };

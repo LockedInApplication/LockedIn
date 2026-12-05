@@ -8,7 +8,7 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
   let app: Awaited<ReturnType<typeof import("../../app.js").buildServer>>;
   let db: typeof import("../../lib/prisma.js").prisma;
   type Person = Awaited<ReturnType<typeof createPerson>>;
-  const empty = { pet: null, startDay: null, proposal: null };
+  const empty = { pet: null, startDay: null, proposal: null, adoptionVersion: 0, adoptionProposal: null };
 
   beforeAll(async () => {
     ({ prisma: db } = await import("../../lib/prisma.js"));
@@ -32,6 +32,13 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     return { a, b, space: space.id };
   }
 
+  it("rejects a half-written adoption proposal at the database boundary", async () => {
+    const { a, space } = await pair();
+    for (const fields of [{ adoptionName: "Maple" }, { adoptionById: a.id }]) {
+      await expect(db.littlePal.create({ data: { relationshipId: space, ...fields } })).rejects.toThrow(/LittlePal_adoption_fields/);
+    }
+  });
+
   it("denies anonymous, unlocked, outsider, mismatched-account and cross-origin requests", async () => {
     const { a, b, space } = await pair(false);
     const outsider = await createPerson();
@@ -50,20 +57,31 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     expect(allowed.json()).toEqual(empty);
   });
 
-  it("adopts one fox for both partners without overwriting a concurrent adoption", async () => {
+  it("requires a current proposal and a separate partner confirmation", async () => {
     const { a, b, space } = await pair();
     for (const name of [" ", "x".repeat(33), "Maple\u0000"]) {
-      expect((await post(a, space, { action: "adopt", name })).statusCode).toBe(400);
+      expect((await post(a, space, { action: "proposeAdoption", name, version: 0 })).statusCode).toBe(400);
     }
     expect((await post(a, space, { action: "adopt", name: "Maple", species: "CAT" })).statusCode).toBe(400);
-    const adoption = await Promise.all([
-      post(a, space, { action: "adopt", name: " Maple " }),
-      post(b, space, { action: "adopt", name: "Juniper" }),
+    const legacy = await post(a, space, { action: "adopt", name: "Maple" });
+    expect(legacy.statusCode).toBe(426);
+    expect(legacy.json().code).toBe("LITTLE_PAL_UPDATE_REQUIRED");
+    const proposed = await Promise.all([
+      post(a, space, { action: "proposeAdoption", name: " Maple ", version: 0 }),
+      post(b, space, { action: "proposeAdoption", name: "Juniper", version: 0 }),
     ]);
-    expect(adoption.map(x => x.statusCode).sort()).toEqual([200, 409]);
-    const pet = { species: "FOX", name: adoption[0].statusCode === 200 ? "Maple" : "Juniper" };
-    expect((await get(a, space)).json()).toEqual({ ...empty, pet });
-    expect((await get(b, space)).json()).toEqual({ ...empty, pet });
+    expect(proposed.map(x => x.statusCode).sort()).toEqual([200, 409]);
+    const [owner, reviewer] = proposed[0].statusCode === 200 ? [a, b] : [b, a];
+    expect((await get(reviewer, space)).json()).toMatchObject({ pet: null, adoptionProposal: { yours: false, version: 1 } });
+    expect((await post(owner, space, { action: "confirmAdoption", version: 1 })).statusCode).toBe(409);
+    expect((await post(reviewer, space, { action: "withdrawAdoption", version: 1 })).statusCode).toBe(409);
+    expect((await post(reviewer, space, { action: "proposeAdoption", name: "Clover", version: 1 })).statusCode).toBe(200);
+    expect((await post(owner, space, { action: "confirmAdoption", version: 1 })).statusCode).toBe(409);
+    expect((await post(reviewer, space, { action: "withdrawAdoption", version: 2 })).statusCode).toBe(200);
+    expect((await post(owner, space, { action: "confirmAdoption", version: 2 })).statusCode).toBe(409);
+    expect((await post(reviewer, space, { action: "proposeAdoption", name: "Clover", version: 3 })).statusCode).toBe(200);
+    expect((await post(owner, space, { action: "confirmAdoption", version: 4 })).json().pet).toEqual({ species: "FOX", name: "Clover" });
+    expect((await get(reviewer, space)).json()).toMatchObject({ pet: { species: "FOX", name: "Clover" }, adoptionProposal: null });
   });
 
   it("commits a start day only when the other partner confirms the current proposal", async () => {
@@ -87,7 +105,8 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
 
   it("revokes both partners on block and leave, then erases the pair record on account deletion", async () => {
     const { a, b, space } = await pair();
-    expect((await post(a, space, { action: "adopt", name: "Maple" })).statusCode).toBe(200);
+    await db.littlePal.create({ data: { relationshipId: space, name: "Maple", species: "FOX" } });
+    expect((await get(b, space)).json()).toMatchObject({ pet: { name: "Maple", species: "FOX" }, adoptionProposal: null });
     const blocked = await db.invitationBlock.create({ data: { blockerId: b.id, blockedId: a.id } });
     expect((await get(a, space)).statusCode).toBe(404);
     expect((await get(b, space)).statusCode).toBe(404);

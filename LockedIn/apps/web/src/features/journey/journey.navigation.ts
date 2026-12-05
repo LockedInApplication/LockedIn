@@ -1,4 +1,4 @@
-export type WorkspaceView = "home" | "talk" | "check-ins" | "conversations" | "atlas" | "roadmap" | "chapters" | "memories" | "room-to-talk" | "our-week" | "options";
+export type WorkspaceView = "home" | "talk" | "check-ins" | "conversations" | "atlas" | "roadmap" | "chapters" | "memories" | "room-to-talk" | "our-week" | "little-pal" | "options";
 export const workspaceHref = (view: WorkspaceView) => view === "home" ? "/journey" : `/journey?view=${view}`;
 export const ourWeekSource = "our-week";
 export const ourWeekHref = workspaceHref(ourWeekSource);
@@ -41,6 +41,7 @@ export function getWorkspaceView(search: string, hash = ""): WorkspaceView {
     case "memories":
     case "room-to-talk":
     case "our-week":
+    case "little-pal":
     case "options":
       return view;
     default:

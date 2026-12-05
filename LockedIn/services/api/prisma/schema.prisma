@@ -285,6 +285,9 @@ model LittlePal {
   proposedDay    String?          @db.VarChar(10)
   proposedById   String?
   proposalVersion Int             @default(0)
+  adoptionName    String?         @db.VarChar(32)
+  adoptionById    String?
+  adoptionVersion Int             @default(0)
 
   relationship Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
 }

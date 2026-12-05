@@ -3,6 +3,8 @@ import { withLockedTogether } from "../relationships/locked-together.service.js"
 
 export type LittlePalAction =
   | { action: "adopt"; name: string }
+  | { action: "proposeAdoption"; name: string; version: number }
+  | { action: "confirmAdoption" | "withdrawAdoption"; version: number }
   | { action: "proposeDay"; day: string }
   | { action: "confirmDay"; version: number };
 
@@ -13,6 +15,9 @@ export class LittlePalUnavailable extends Error {
 export class LittlePalChanged extends Error {
   constructor() { super("Your shared settings changed. Open the latest version and try again."); }
 }
+export class LittlePalUpdateRequired extends Error {
+  constructor() { super("Update LockedIn to adopt a fox together."); }
+}
 
 const unavailable = () => new LittlePalUnavailable();
 
@@ -20,6 +25,10 @@ function view(row: LittlePal | null, actorId: string) {
   return {
     pet: row?.species && row.name ? { species: row.species, name: row.name } : null,
     startDay: row?.startDay ?? null,
+    adoptionVersion: row?.adoptionVersion ?? 0,
+    adoptionProposal: row?.adoptionName && row.adoptionById ? {
+      name: row.adoptionName, version: row.adoptionVersion, yours: row.adoptionById === actorId,
+    } : null,
     proposal: row?.proposedDay && row.proposedById ? {
       day: row.proposedDay, version: row.proposalVersion, yours: row.proposedById === actorId,
     } : null,
@@ -39,12 +48,22 @@ export async function saveLittlePal(relationshipId: string, actorId: string, com
     let update: Prisma.LittlePalUncheckedUpdateInput;
     switch (command.action) {
       case "adopt":
-        if (row?.species) {
-          if (row.name === command.name) return view(row, actorId);
-          throw new LittlePalChanged();
-        }
-        update = { species: "FOX", name: command.name };
+        throw new LittlePalUpdateRequired();
+      case "proposeAdoption": {
+        const version = row?.adoptionVersion ?? 0;
+        if (row?.species || command.version !== version || version >= 2_000_000_000) throw new LittlePalChanged();
+        update = { adoptionName: command.name, adoptionById: actorId, adoptionVersion: version + 1 };
         break;
+      }
+      case "confirmAdoption":
+      case "withdrawAdoption": {
+        const expected = command.action === "confirmAdoption" ? partnerId : actorId;
+        if (!row?.adoptionName || row.species || row.adoptionById !== expected ||
+            row.adoptionVersion !== command.version || row.adoptionVersion >= 2_000_000_000) throw new LittlePalChanged();
+        update = { adoptionName: null, adoptionById: null, adoptionVersion: row.adoptionVersion + 1,
+          ...(command.action === "confirmAdoption" ? { species: "FOX" as const, name: row.adoptionName } : {}) };
+        break;
+      }
       case "proposeDay": {
         if (row?.proposedDay === command.day || row?.startDay === command.day) return view(row, actorId);
         const version = row?.proposalVersion ?? 0;
@@ -61,7 +80,7 @@ export async function saveLittlePal(relationshipId: string, actorId: string, com
     }
     if (row) return view(await tx.littlePal.update({ where, data: update }), actorId);
     // The pair lock serializes creation with adoption, proposals, account deletion and leaving.
-    const create = command.action === "adopt" ? { species: "FOX" as const, name: command.name }
+    const create = command.action === "proposeAdoption" ? { adoptionName: command.name, adoptionById: actorId, adoptionVersion: 1 }
       : command.action === "proposeDay" ? { proposedDay: command.day, proposedById: actorId, proposalVersion: 1 } : null;
     if (!create) throw new LittlePalChanged();
     return view(await tx.littlePal.create({ data: { relationshipId, ...create } }), actorId);

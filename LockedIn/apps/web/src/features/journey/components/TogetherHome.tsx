@@ -178,6 +178,10 @@ export function QuietTogetherHome({ overview, memories, letter, onNavigate, conf
     {nextUp?.kind === "check-in" ? <NextUpLink label="Your turn" href={nextUp.href} title={nextUp.title} detail={nextUp.detail} onOpen={onNavigate} />
       : nextUp?.kind === "plan" ? <TogetherPlan plan={nextUp.plan} onOpen={onNavigate} /> : null}
     <WorkspaceNav section="home" lockedTogether={lockedTogether} onNavigate={onNavigate} />
+    {lockedTogether ? <Link className={styles.weekLink} href="/journey?view=little-pal" prefetch={false}
+      onNavigate={event => { event.preventDefault(); onNavigate("/journey?view=little-pal"); }}>
+      <span>Our Little Pal</span><span aria-hidden="true">›</span>
+    </Link> : null}
     {lockedTogether ? <Link className={styles.weekLink} href={ourWeekHref} prefetch={false}
       onNavigate={event => { event.preventDefault(); onNavigate(ourWeekHref); }}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

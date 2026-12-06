@@ -13,7 +13,7 @@ struct DiscoverView: View {
     let browse: DiscoveryBrowseStore?
     let sample: Bool
     let active: Bool
-    let keepsLocationRequest: Bool
+    let keepsSystemHandoff: Bool
     @Binding var path: [DiscoveryRoute]
     let onInbox: () -> Void
     let onBackToTogether: () -> Void
@@ -65,15 +65,15 @@ struct DiscoverView: View {
                     }
                 case .preferences(let page, let location):
                     if let client = store.preferencesClient,
-                       (page == .location ? keepsLocationRequest : active), path.last == route {
+                       (page == .location ? keepsSystemHandoff : active), path.last == route {
                         DiscoveryPreferenceScreen(page: page, client: client, location: location,
                                                   onFailure: store.handlePreferencesFailure) {
                             if path.last == route { path.removeLast() }
                         }
                     }
                 case .photos:
-                    if active, path.last == route, let client = store.preferencesClient {
-                        DiscoveryPhotosView(client: client, onFailure: store.handlePreferencesFailure)
+                    if keepsSystemHandoff, let client = store.preferencesClient {
+                        DiscoveryPhotosView(client: client, active: active, onFailure: store.handlePreferencesFailure)
                     }
                 }
             }
@@ -82,11 +82,14 @@ struct DiscoverView: View {
             guard !active else { return }
             store.hidePrivateContent()
             if case .candidate = path.last { path.removeLast() }
-            if path.last == .photos { path.removeLast() }
-            if case .preferences(let page, _) = path.last, page != .location || !keepsLocationRequest { path.removeLast() }
+            if case .preferences(let page, _) = path.last, page != .location || !keepsSystemHandoff { path.removeLast() }
         }
-        .onChange(of: keepsLocationRequest) { _, keep in
-            if !keep, case .preferences(.location, _) = path.last { path.removeLast() }
+        .onChange(of: keepsSystemHandoff) { _, keep in
+            guard !keep else { return }
+            switch path.last {
+            case .photos, .preferences(.location, _): path.removeLast()
+            default: break
+            }
         }
         .onChange(of: path) { before, routes in
             if routes.isEmpty { store.hidePrivateContent() }
@@ -323,11 +326,13 @@ private struct DiscoveryProfileView: View {
 
 private struct DiscoveryPhotosView: View {
     let client: DiscoveryPreferencesClient
+    let active: Bool
     let onFailure: (any Error) async -> Void
     @State private var gallery: DiscoveryOwnPhotos?
     @State private var profile: OwnDiscoveryProfile?
     @State private var access: DiscoveryProfileAccess?
     @State private var picked: PhotosPickerItem?
+    @State private var choosingPhoto = false
     @State private var prepared: PreparedMemoryPhoto?
     @State private var replacement: UUID?
     @State private var requestID = UUID()
@@ -372,8 +377,13 @@ private struct DiscoveryPhotosView: View {
         .navigationTitle("Discovery photos").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .task { do { try await load() } catch { await display(error) } }
-        .task(id: picked) {
+        .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images, preferredItemEncoding: .current)
+        .task(id: active) {
+            guard active, gallery == nil else { return }
+            do { try await load() } catch { await display(error) }
+        }
+        .task(id: active ? picked : nil) {
+            guard active else { return }
             prepared = nil
             guard let picked else { return }
             do {
@@ -418,7 +428,7 @@ private struct DiscoveryPhotosView: View {
                 }
                 .onChange(of: replacement) { picked = nil; prepared = nil }
             }
-            PhotosPicker(selection: $picked, matching: .images) {
+            Button { choosingPhoto = true } label: {
                 Label(replacement == nil ? "Choose photo" : "Choose replacement", systemImage: "photo.badge.plus")
                     .frame(minHeight: 44)
             }

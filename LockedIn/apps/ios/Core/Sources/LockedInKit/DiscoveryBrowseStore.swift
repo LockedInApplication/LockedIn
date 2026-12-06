@@ -202,6 +202,25 @@ import Observation
 
     public func clearSafetyIssue() { safetyIssue = nil }
 
+    public func previewPhoto(_ photoID: UUID, in profileID: UUID) async -> Data? {
+        func visibleOnPage() -> Bool {
+            gate == nil && page?.items.contains {
+                $0.id == profileID && $0.photos.first?.id == photoID
+            } == true
+        }
+        let ticket = visit
+        guard current(ticket), visibleOnPage() else { return nil }
+        do {
+            let bytes = try await service.readDiscoveryPhoto(id: photoID, ownerID: ownerID)
+            guard current(ticket), visibleOnPage() else { return nil }
+            if let expiresAt, expiresAt <= now() { expire(expiresAt); return nil }
+            return bytes
+        } catch let failure as LockedInError where failure.endsSession {
+            if current(ticket) { await resolve(failure, in: ticket, forPage: true) }
+            return nil
+        } catch { return nil }
+    }
+
     @discardableResult public func block(_ profileID: UUID) async -> Bool {
         await submitSafety(for: profileID) {
             try await service.blockDiscoveryCandidate(id: profileID, ownerID: ownerID)

@@ -24,13 +24,18 @@ struct DiscoverView: View {
         NavigationStack(path: $path) {
             WorkspacePage {
                 LockedInWordmark()
-                Text("Discover").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Discover").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                    Text("Meet someone at your pace.").foregroundStyle(LockedInTheme.muted)
+                }
                 if sample {
                     Text("Sample · Changes stay on this device.").font(.footnote).foregroundStyle(LockedInTheme.muted)
                 }
-                NavigationLink(value: DiscoveryRoute.profile) {
+                if browse?.gate != .unpublished {
+                    NavigationLink(value: DiscoveryRoute.profile) {
                     Label("Open Discovery profile", systemImage: "person.crop.circle")
                         .font(.headline).frame(minHeight: 44)
+                    }
                 }
                 if let browse, seesResults {
                     DiscoveryResults(store: browse, sample: sample, onInbox: onInbox, onTogether: onBackToTogether)

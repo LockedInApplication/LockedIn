@@ -13,6 +13,16 @@ private extension UUID {
 }
 
 @Suite struct DiscoveryBrowseTests {
+    @MainActor @Test func previewPhotoRequiresTheVisibleProfileAndClearsWithThePage() async throws {
+        let wire = BrowseWire()
+        let store = try makeBrowse(wire)
+        #expect(await store.previewPhoto(browsePhotoID, in: rileyID) == nil)
+        await store.load()
+        #expect(await store.previewPhoto(browsePhotoID, in: julesID) == nil)
+        #expect(await store.previewPhoto(browsePhotoID, in: rileyID)?.starts(with: [0xff, 0xd8, 0xff]) == true)
+        store.hidePrivateContent()
+        #expect(await store.previewPhoto(browsePhotoID, in: rileyID) == nil)
+    }
     @MainActor @Test func unavailableStatesDoNotReadAnyCandidates() async throws {
         let cases: [(BrowseWire.Gate, DiscoveryBrowseGate)] = [
             (.locked, .lockedIn), (.unpublished, .unpublished), (.paused, .paused),
@@ -267,8 +277,10 @@ private actor BrowseWire {
         case "/api/discovery/candidates":
             let continued = request.url?.query?.contains("before=next_1") == true
             if continued && noContinuation { return (Data(#"{"error":"Please check your discovery search."}"#.utf8), 400) }
+            var riley = card(rileyID, bio: "The list snapshot")
+            riley["photos"] = [["id": browsePhotoID.wireValue, "width": 640, "height": 400]]
             let results = continued ? [card(julesID, bio: "")] :
-                emptyFirst ? [] : [card(rileyID, bio: "The list snapshot"), card(julesID, bio: "")]
+                emptyFirst ? [] : [riley, card(julesID, bio: "")]
             return try reply(["items": results, "nextCursor": continued ? NSNull() as Any : "next_1"])
         case "/api/discovery/profiles/\(rileyID.wireValue)":
             if revoked { return (Data(#"{"error":"This profile is not available."}"#.utf8), 404) }

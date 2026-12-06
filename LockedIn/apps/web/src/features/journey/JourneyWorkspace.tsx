@@ -346,6 +346,7 @@ export default function JourneyWorkspace() {
         ) : isHome ? (
           <QuietTogetherHome key={`${overview.user.id}:${overview.relationship.id}`} overview={overview}
             memories={memories} letter={{ notes, busy, onBusy: setBusy, onDirty: setDirty }}
+            revision={quietRevision + roomRevision} onExpired={onExpired}
             onNavigate={openWorkspaceDestination} confirmLeave={() => !busy && confirmDiscard()}>
             {chatId && overview.lockIn && overview.lockIn.state !== "locked"
               ? <DirectLockIn userId={overview.user.id} conversationId={chatId} state={overview.lockIn} inTogether onRefresh={requestQuietRefresh}/>

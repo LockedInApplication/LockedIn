@@ -9,6 +9,7 @@ const homeEntries: Entry[] = [
   { view: "talk", title: "Talk", detail: "Topics, check-ins, and Atlas", path: "M19 11.5a7 7 0 0 1-7.5 6.5H4l1.6-3A6.5 6.5 0 0 1 4 11c0-3.9 3.4-7 7.5-7s7.5 3.1 7.5 7.5Z" },
   { view: "roadmap", title: "Plans", detail: "Outings and things you agree to do", path: "M5 6h14v14H5zM8 4v4m8-4v4M5 10h14m-9 4h4" },
   { view: "memories", title: "Memories", detail: "Photos, envelopes, and stories", path: "M4 5h16v14H4zM4 16l4-4 4 4 4-4 4 4M8 9h.01", lockedOnly: true },
+  { view: "little-pal", title: "Our Little Pal", detail: "Care for your shared pal", path: "M12 20c-3 0-6-2-6-5V6l3 3a8 8 0 0 1 6 0l3-3v9c0 3-3 5-6 5Zm-2-6h.01m4 0h.01m-2 3h.01", lockedOnly: true },
 ];
 const talkEntries: Entry[] = [
   { view: "room-to-talk", title: "Room to Talk", detail: "Bring your own topics and talk them through.", path: "M3 5h6l3 2 3-2h6v13h-6l-3 2-3-2H3zM12 7v13", lockedOnly: true },
@@ -22,8 +23,7 @@ export default function WorkspaceNav({ section, lockedTogether, onNavigate }: {
   onNavigate: (href: string) => void;
 }) {
   const entries = section === "home" ? homeEntries : talkEntries;
-  return <nav className={styles.navigation} aria-label={section === "home" ? "Together sections" : "Talk sections"}>
-    {section === "home" ? <h2>Your space</h2> : null}
+  return <nav className={styles.navigation} data-layout={section} aria-label={section === "home" ? "Together sections" : "Talk sections"}>
     {entries.filter(entry => !entry.lockedOnly || lockedTogether).map(({ view, title, detail, path }) => {
       const href = workspaceHref(view);
       return <Link key={view} className={styles.row} href={href}

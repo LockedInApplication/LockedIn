@@ -14,17 +14,17 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import chatStyles from "@/features/messaging/chat.module.scss";
 import styles from "./discovery.module.scss";
 export default function ConnectionPage({connectionId}:{connectionId:string}){return <DiscoveryShell><Connection key={connectionId} id={connectionId}/></DiscoveryShell>;}
-function Connection({id}:{id:string}){
-  const {userId,chatRevision,dirty,busy}=useDiscovery(),load=useCallback((signal:AbortSignal)=>discoveryRequest<DiscoveryConnectionView>(userId,`/api/discovery/connections/${id}`,{signal}),[userId,id]);
+export function Connection({id,embedded=false}:{id:string;embedded?:boolean}){
+  const {userId,chatRevision,dirty,busy}=useDiscovery(),load=useCallback((signal:AbortSignal)=>discoveryRequest<DiscoveryConnectionView>(userId,`/api/discovery/connections/${encodeURIComponent(id)}`,{signal}),[userId,id]);
   const resource=useDiscoveryResource(userId,id,load);
   const {invalidate,setBlocked}=useQuietRefresh(load,resource.install);
   useLayoutEffect(()=>{setBlocked(dirty||busy);},[dirty,busy,setBlocked]);
   useLayoutEffect(()=>{if(chatRevision)invalidate();},[chatRevision,invalidate]);
   if(resource.error)return <section className={styles.card} role="alert"><h1>We could not open this starter.</h1><p>{resource.error}</p><button onClick={resource.retry}>Try again</button></section>;
   if(!resource.value)return <p role="status">Opening this conversation…</p>;
-  return <Starter key={`${userId}:${id}`} connection={resource.value} setConnection={resource.install} onRefresh={resource.retry}/>;
+  return <Starter key={`${userId}:${id}`} connection={resource.value} setConnection={resource.install} onRefresh={resource.retry} embedded={embedded}/>;
 }
-function Starter({connection,setConnection,onRefresh}:{connection:DiscoveryConnectionView;setConnection:(value:DiscoveryConnectionView)=>void;onRefresh:()=>void}){
+function Starter({connection,setConnection,onRefresh,embedded}:{connection:DiscoveryConnectionView;setConnection:(value:DiscoveryConnectionView)=>void;onRefresh:()=>void;embedded:boolean}){
   const {userId,me,refreshAccess,leave,setDirty,busy,setBusy,confirmLeave}=useDiscovery(),[notice,setNotice]=useState(""),[close,setClose]=useState(false),[profileOpen,setProfileOpen]=useState(false);
   const connected=connection.state==="ACCEPTED"||(connection.state==="PROMOTED"&&connection.lockedIn===true&&connection.canChat===true);
   const canChat=me.chatEnabled&&(me.canChat??me.canDiscover)&&(connection.canChat??connection.state==="ACCEPTED");
@@ -46,9 +46,9 @@ function Starter({connection,setConnection,onRefresh}:{connection:DiscoveryConne
     catch(error){setNotice(error instanceof Error?error.message:"Contact blocked. Refresh to load its current history.");}
     onRefresh();
   };
-  const backAction=<button className={chatStyles.backLink} type="button" aria-label="Back to Inbox" disabled={busy} onClick={()=>void leave("/connections")}>
+  const backAction=!embedded ? <button className={chatStyles.backLink} type="button" aria-label="Back to Inbox" disabled={busy} onClick={()=>void leave("/connections")}>
     <span aria-hidden="true">←</span><strong className={chatStyles.backLabel}>Inbox</strong>
-  </button>;
+  </button> : null;
   return <>{!canChat ? backAction : null}{notice?<p role="status" className={styles.notice}>{notice}</p>:null}
     {connection.state==="PENDING"?<section className={styles.card}><p className={styles.eyebrow}>{connection.inviter==="partner"?"Wants to connect":"Waiting for acceptance"}</p><h1>{connection.topic.text}</h1><p>From {connection.senderSnapshot.publicName}</p><p className={styles.quote}>{connection.hello}</p>{connection.inviter==="partner"?<>
       {!connection.canAccept?<p>This invitation can’t be accepted right now.</p>:null}

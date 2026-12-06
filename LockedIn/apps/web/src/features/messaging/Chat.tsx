@@ -2,6 +2,7 @@
 
 import { Fragment, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { JourneyApiError } from "@/features/journey/journey.client";
 import ProfileAvatar from "@/features/profile/ProfileAvatar";
 import { ChatSession, loadChatRefresh, mergeLatestMessages, prependMessages, readThroughSequence, type ChatMessage as Message, type ChatPage as Page } from "./chat-state";
@@ -381,6 +382,9 @@ function ChatBody({ conversationId, userId, partner, onAccessEnded, openingConte
           : targetId ? { kind: "plan", planId: targetId } : { kind: "browse" }, event.currentTarget)}>
         {dateLabel}{showDot ? <span className={chatStyles.inviteDot} aria-hidden="true"/> : null}</button> : null}
     </div>
+    {showTogetherPrompt && !closed ? <div className={chatStyles.togetherBanner}>
+      <strong>Just the two of you</strong><Link href="/journey">Open Together <span aria-hidden="true">›</span></Link>
+    </div> : null}
     {sheet && !closed ? <Suspense><DateSheetLink onOpen={openLinkedDate}/></Suspense> : null}
     {closed ? <p role="status">This chat is no longer available.</p> : <>
       {!page && !syncError ? <p role="status">Loading messages…</p> : null}

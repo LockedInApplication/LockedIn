@@ -11,6 +11,9 @@
 .photo { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; }
 .fallback { display:grid; place-items:center; }
 .story h2 { font-size:clamp(1.25rem, 3vw, 1.8rem); margin:0 0 2px; }
+.story[data-photo-first] h2 { font: 600 clamp(1.5rem, 3.7vw, 2.15rem)/1.12 var(--font-serif); }
+.story[data-photo-first] .frame { border-radius: 18px; background: var(--connection-lilac, var(--stone-50)); }
+.story[data-photo-first] .interests li { background: var(--connection-lilac, var(--paper)); }
 .story h3 { margin:0 0 5px; font-size:.95rem; }
 .story p { margin:0; }
 .caption {font-weight:650;}

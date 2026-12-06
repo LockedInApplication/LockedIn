@@ -8,8 +8,8 @@ import common from "./discovery.module.scss";
 import styles from "./discovery-profile-card.module.scss";
 import { familyOptions, heightLabel, petOptions, photoPrompts, profileAnswers, writtenPrompts, type ProfileReply } from "./discovery-prompt";
 
-export default function DiscoveryProfileCard({ profile, area, photoIds = [], onReply, children }: {
-  profile: DiscoveryProfileInput; area?: string; photoIds?: string[]; onReply?: (target: ProfileReply) => void; children?: ReactNode;
+export default function DiscoveryProfileCard({ profile, area, photoIds = [], photoFirst = false, onReply, children }: {
+  profile: DiscoveryProfileInput; area?: string; photoIds?: string[]; photoFirst?: boolean; onReply?: (target: ProfileReply) => void; children?: ReactNode;
 }) {
   const photos = photoIds.slice(0, 3);
   const answers = profileAnswers(profile);
@@ -29,13 +29,14 @@ export default function DiscoveryProfileCard({ profile, area, photoIds = [], onR
     <h3>{writtenPrompts[item.key]}</h3><p className={common.quote}>{item.answer}</p>
     {onReply ? <button type="button" onClick={() => onReply({ prompt: item.key })}>Reply to this answer</button> : null}
   </section>;
-  return <div className={styles.story}>
+  return <div className={styles.story} data-photo-first={photoFirst || undefined}>
+      {photoFirst && photos[0] ? photo(photos[0], 0) : null}
       <div className={styles.identity}>
         <ProfileAvatar name={profile.publicName} preset={profile.avatarPreset}/>
         <div><h2>{profile.publicName}</h2>{area ? <p className={common.muted}>{area}</p> : null}</div>
       </div>
       <p className={styles.intention}>{profile.intention === "LONG_TERM" ? "Looking for a long-term relationship" : "Open to a long-term relationship"}</p>
-      {photos[0] ? photo(photos[0], 0) : null}
+      {!photoFirst && photos[0] ? photo(photos[0], 0) : null}
       {answers[0] ? answerCard(answers[0]) : null}
       {profile.bio || heightCm || languages?.length || pets || familyPlans ? <section><h3>About me</h3>
         {profile.bio ? <p className={common.quote}>{profile.bio}</p> : null}

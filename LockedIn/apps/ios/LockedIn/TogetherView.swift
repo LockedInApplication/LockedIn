@@ -212,7 +212,7 @@ struct TogetherView: View {
             }
 
             if let pair = store.overview?.relationship, pair.isMutuallyLockedIn {
-                hero(partner: pair.partner.name)
+                hero(partner: pair.partner.name, relationshipID: pair.id)
                 ForEach(palAlerts.filter { $0.isActive(in: pair.id) }) { alert in
                     Button {
                         opensPalSettings = alert.opensDateSettings
@@ -308,8 +308,10 @@ struct TogetherView: View {
         .lockedInCard()
     }
 
-    private func hero(partner: String) -> some View {
+    private func hero(partner: String, relationshipID: UUID) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            PartnerAccountPhoto(store: store, scope: .together(relationshipID), name: partner,
+                active: visible && path.isEmpty, size: 54, refreshes: true)
             Text("TOGETHER")
                 .font(.caption.weight(.semibold)).tracking(3)
                 .foregroundStyle(LockedInTheme.accent)

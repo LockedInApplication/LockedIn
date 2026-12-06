@@ -6,6 +6,7 @@ import { healthRoutes } from "./routes/health.routes.js";
 import { usersRoutes } from "./routes/users.routes.js";
 import { journeyRoutes } from "./routes/journey.routes.js";
 import { registerProfileRoutes } from "./features/profile/profile.routes.js";
+import { registerAccountAvatar } from "./features/profile/account-avatar.routes.js";
 import { cleanupTriggerPath, registerAccountPhotoTrigger } from "./features/profile/account-photo-trigger.routes.js";
 import { registerDiscoveryRoutes } from "./features/discovery/discovery.routes.js";
 import { registerMessagingRoutes } from "./features/messaging/messaging.routes.js";
@@ -71,6 +72,7 @@ export async function buildServer({
   server.register(usersRoutes);
   server.register(journeyRoutes);
   server.register(registerProfileRoutes, { wakeDeletionWorker });
+  server.register(registerAccountAvatar);
   server.register(registerAccountPhotoTrigger, { runDeletionRound });
   server.register(registerDiscoveryRoutes, discoveryOptions);
   server.register(registerMessagingRoutes);

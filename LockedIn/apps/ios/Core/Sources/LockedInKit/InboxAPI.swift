@@ -8,13 +8,18 @@ extension LockedInAPI: InboxService, DirectLockInService {
 
         let direct = overview.directChats ?? []
         let togetherID = overview.togetherChatID
+        let togetherName = overview.relationship.flatMap { relationship in
+            relationship.isMutuallyLockedIn ? relationship.partner.messagingDisplayName : nil
+        }
         var aliases: [UUID: UUID] = [:]
         for row in direct {
             if let connectionID = row.discoveryConnectionId { aliases[connectionID] = row.conversationId }
         }
         var threads = direct.map {
-            InboxThread(id: .shared($0.conversationId), partnerName: $0.partner.publicName,
-                        source: $0.conversationId == togetherID ? .together : .direct)
+            let isTogether = $0.conversationId == togetherID
+            return InboxThread(id: .shared($0.conversationId),
+                               partnerName: (isTogether ? togetherName : nil) ?? $0.partner.publicName,
+                               source: isTogether ? .together : .direct)
         }
         var isPartial = false
         if let togetherID, !threads.contains(where: { $0.id == .shared(togetherID) }) {
@@ -22,7 +27,8 @@ extension LockedInAPI: InboxService, DirectLockInService {
                 let metadata: ChatMetadata = try await owned(ChatKey.shared(togetherID).path, ownerID: ownerID)
                 guard metadata.id == togetherID else { throw LockedInError.unexpectedResponse }
                 if metadata.canChat {
-                    threads.insert(.init(id: .shared(togetherID), partnerName: metadata.partner.publicName, source: .together), at: 0)
+                    threads.insert(.init(id: .shared(togetherID), partnerName: togetherName ?? metadata.partner.publicName,
+                                         source: .together), at: 0)
                     if let connectionID = metadata.opening?.connectionId { aliases[connectionID] = togetherID }
                 }
             } catch let failure as LockedInError {

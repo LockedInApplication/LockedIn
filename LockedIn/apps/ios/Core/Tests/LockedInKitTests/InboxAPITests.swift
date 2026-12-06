@@ -16,7 +16,8 @@ private let overviewWithSharedChat = #"""
     "relationship":{"id":"7da74369-aa9e-4407-8ed6-a1f95486268a","partner":{"name":"Sam"},"isMutuallyLockedIn":true},
     "messaging":{"enabled":true,"conversationId":"11111111-1111-4111-8111-111111111111"},
     "directChats":[{"conversationId":"11111111-1111-4111-8111-111111111111",
-    "discoveryConnectionId":"22222222-2222-4222-8222-222222222222","partner":{"publicName":"Sam","avatarPreset":"moon"}}]}
+    "discoveryConnectionId":"22222222-2222-4222-8222-222222222222","partner":{"publicName":"Public Sam","avatarPreset":"moon"}},
+    {"conversationId":"55555555-5555-4555-8555-555555555555","partner":{"publicName":"Direct Morgan"}}]}
     """#
 
 @Suite struct InboxAPI {
@@ -39,8 +40,8 @@ private let overviewWithSharedChat = #"""
             }
         })
         let page = try await api.inbox(ownerID: "person-a", before: nil)
-        #expect(page.threads.map(\.id) == [.shared(sharedID), .discovery(discoveryID)])
-        #expect(page.threads.map(\.partnerName) == ["Sam", "Jules"])
+        #expect(page.threads.map(\.id) == [.shared(sharedID), .shared(requestID), .discovery(discoveryID)])
+        #expect(page.threads.map(\.partnerName) == ["Sam", "Direct Morgan", "Jules"])
         #expect(page.threads.first?.source == .together)
         #expect(page.nextCursor == receiptID)
     }
@@ -51,28 +52,35 @@ private let overviewWithSharedChat = #"""
             throw URLError(.notConnectedToInternet)
         })
         let page = try await api.inbox(ownerID: "person-a", before: nil)
-        #expect(page.threads.map(\.id) == [.shared(sharedID)])
+        #expect(page.threads.map(\.id) == [.shared(sharedID), .shared(requestID)])
         #expect(page.isPartial)
     }
 
-    @Test func neverListsALinkedConversationThatIsNotAuthorized() async throws {
+    @Test(arguments: [
+        ("Sam", true, true, "Sam"),
+        ("sam@example.test", true, true, "Your partner"),
+        ("Sam", false, true, "Your partner"),
+        ("Sam", true, false, nil),
+    ] as [(String, Bool, Bool, String?)])
+    func namesOnlyAnAuthorizedTogetherThread(name: String, lockedIn: Bool, canChat: Bool, expected: String?) async throws {
         let api = try LockedInAPI(origin: inboxOrigin, send: { request in
             switch request.url?.path {
             case "/api/journey/overview":
-                reply(#"""
+                reply("""
                     {"user":{"id":"person-a","name":"Avery","email":"avery@example.test"},
-                    "relationship":{"id":"7da74369-aa9e-4407-8ed6-a1f95486268a","partner":{"name":"Sam"},"isMutuallyLockedIn":true},
+                    "relationship":{"id":"7da74369-aa9e-4407-8ed6-a1f95486268a","partner":{"name":"\(name)","email":"sam@example.test"},"isMutuallyLockedIn":\(lockedIn)},
                     "messaging":{"enabled":true,"conversationId":"11111111-1111-4111-8111-111111111111"}}
-                    """#)
+                    """)
             case "/api/discovery/me":
                 reply(#"{"ownerId":"person-a","value":{"canDiscover":false,"canChat":false,"chatEnabled":true}}"#)
             case "/api/messaging/conversations/11111111-1111-4111-8111-111111111111":
-                reply(#"{"ownerId":"person-a","value":{"id":"11111111-1111-4111-8111-111111111111","canChat":false,"partner":{"publicName":"Your partner"}}}"#)
+                reply(#"{"ownerId":"person-a","value":{"id":"11111111-1111-4111-8111-111111111111","canChat":\#(canChat),"partner":{"publicName":"Your partner"}}}"#)
             default:
                 throw LockedInError.unexpectedResponse
             }
         })
-        #expect(try await api.inbox(ownerID: "person-a", before: nil).threads.isEmpty)
+        let page = try await api.inbox(ownerID: "person-a", before: nil)
+        #expect(page.threads.map(\.partnerName) == (expected.map { [$0] } ?? []))
     }
 
     @MainActor @Test func pagingReplacesADiscoverRowReusedByADirectInvite() async throws {
@@ -99,7 +107,7 @@ private let overviewWithSharedChat = #"""
         #expect(store.listing?.threads.map(\.id) == [.discovery(reusedID)])
         await reuse.reuse()
         await store.loadMoreThreads()
-        #expect(store.listing?.threads.map(\.id) == [.shared(sharedID)])
+        #expect(store.listing?.threads.map(\.id) == [.shared(sharedID), .shared(requestID)])
     }
 
     @Test(arguments: [false, true])

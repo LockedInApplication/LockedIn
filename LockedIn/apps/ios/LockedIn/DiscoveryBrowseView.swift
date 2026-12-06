@@ -45,25 +45,7 @@ struct DiscoveryResults: View {
             } else {
                 ForEach(page.items) { candidate in
                     NavigationLink(value: DiscoveryRoute.candidate(candidate.id)) {
-                        HStack(spacing: 14) {
-                            Text(candidate.fields.publicName.prefix(1).uppercased())
-                                .font(.system(.title3, design: .serif))
-                                .frame(width: 44, height: 44)
-                                .background(LockedInTheme.blush, in: .circle)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(candidate.fields.publicName).font(.headline)
-                                Text(candidate.fields.intention.label).font(.subheadline).foregroundStyle(LockedInTheme.muted)
-                                if !candidate.fields.bio.isEmpty {
-                                    Text(candidate.fields.bio).font(.subheadline).lineLimit(2)
-                                }
-                            }
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right").font(.footnote).accessibilityHidden(true)
-                        }
-                        .lockedInCard()
-                        .foregroundStyle(LockedInTheme.ink)
-                        .accessibilityElement(children: .combine)
+                        DiscoveryPreviewCard(store: store, candidate: candidate)
                     }
                     .buttonStyle(.plain).disabled(store.isLoading || store.isSubmittingSafety)
                 }
@@ -119,6 +101,13 @@ struct DiscoveryResults: View {
 
     private func blocked(_ gate: DiscoveryBrowseGate) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            if gate == .unpublished {
+                Image(systemName: "person.text.rectangle")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(LockedInTheme.accent)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .accessibilityHidden(true)
+            }
             Text(title(gate)).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
             Text(detail(gate)).foregroundStyle(LockedInTheme.muted)
             switch gate {
@@ -126,8 +115,11 @@ struct DiscoveryResults: View {
                 Button("Open Together", action: onTogether).frame(minHeight: 44)
             case .paused:
                 NavigationLink("Manage visibility", value: DiscoveryRoute.visibility).frame(minHeight: 44)
-            case .unpublished, .profileCity:
-                NavigationLink("Set up my profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
+            case .unpublished:
+                NavigationLink("Set up your profile", value: DiscoveryRoute.profile).buttonStyle(LockedInPrimary())
+                Text("Your draft stays private.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+            case .profileCity:
+                NavigationLink("Set up your profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
             case .matching:
                 if !sample { DiscoveryWebLink("Set up matching on the web", path: "/discover/matching") }
             case .location:
@@ -143,7 +135,7 @@ struct DiscoveryResults: View {
         switch gate {
         case .lockedIn: "Discovery is paused while you’re locked in."
         case .unavailable: "Discovery isn’t available right now."
-        case .unpublished: "Meet someone to build with."
+        case .unpublished: "Make it yours"
         case .paused: "Your visibility is paused."
         case .matching: "Choose who you’re open to meeting."
         case .location: "Confirm your current area."
@@ -154,12 +146,58 @@ struct DiscoveryResults: View {
     private func detail(_ gate: DiscoveryBrowseGate) -> String {
         switch gate {
         case .lockedIn, .unavailable: "You can still access your existing conversations in Inbox."
-        case .unpublished: "Set up and publish your profile before browsing. You can save a private draft first."
+        case .unpublished: "Start with a private draft. Publish when you’re ready to be seen."
         case .paused: "Turn on visibility when you’re ready to browse again. Your chats stay open."
         case .matching: "We show people when your preferences fit both ways."
         case .location: "Confirm your area before browsing nearby. Other people won’t see your precise location."
         case .profileCity: "Publish your profile with a supported city, then come back to browse."
         }
+    }
+}
+
+private struct DiscoveryPreviewCard: View {
+    let store: DiscoveryBrowseStore
+    let candidate: DiscoveryCandidate
+    @State private var image: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RoundedRectangle(cornerRadius: 14).fill(LockedInTheme.blush)
+                .frame(height: 165)
+                .overlay {
+                if let image {
+                    GeometryReader { proxy in
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                    }
+                } else {
+                    Text(candidate.fields.publicName.prefix(1).uppercased())
+                        .font(.system(size: 48, design: .serif)).foregroundStyle(LockedInTheme.accent)
+                }
+            }
+            .clipShape(.rect(cornerRadius: 14)).accessibilityHidden(true)
+            Text(candidate.fields.publicName).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
+            Text(candidate.fields.intention.label).font(.subheadline.weight(.medium))
+                .foregroundStyle(LockedInTheme.accent)
+            if !candidate.fields.bio.isEmpty { Text(candidate.fields.bio).lineLimit(3) }
+            if let interest = candidate.recommendation?.sharedInterests.first {
+                Label("Shared interest: \(interest)", systemImage: "sparkle")
+                    .font(.subheadline).foregroundStyle(LockedInTheme.muted)
+            }
+            Label("View profile", systemImage: "arrow.right")
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(.white).background(LockedInTheme.accent, in: .rect(cornerRadius: 12))
+        }
+        .lockedInCard().foregroundStyle(LockedInTheme.ink)
+        .accessibilityElement(children: .combine)
+        .task(id: candidate.photos.first?.id) {
+            image = nil
+            guard let photo = candidate.photos.first,
+                  let bytes = await store.previewPhoto(photo.id, in: candidate.id),
+                  !Task.isCancelled else { return }
+            image = UIImage(data: bytes)
+        }
+        .onDisappear { image = nil }
     }
 }
 

@@ -19,9 +19,8 @@ struct InboxView: View {
     var body: some View {
         NavigationStack {
             WorkspacePage {
-                LockedInWordmark()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Inbox").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                    Text("Inbox").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
                     Text(sample ? "Sample space · Only on this device" : "Pick up where you left off.")
                         .foregroundStyle(LockedInTheme.muted)
                 }
@@ -34,13 +33,15 @@ struct InboxView: View {
                     }
                     .buttonStyle(LockedInPrimary())
                 }
-                threadList
                 if !sample {
                     Link(destination: LockedInSite.page("/connections")) {
-                        Label("Invitations on the web", systemImage: "arrow.up.right")
+                        Label("Review invitations on the web", systemImage: "envelope")
                             .frame(minHeight: 44, alignment: .leading)
+                            .lockedInCard(surface: LockedInTheme.peach)
                     }
                 }
+                Text("Messages").font(LockedInTheme.title(24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                threadList
             }
             .refreshable { await store.refreshInbox() }
             .toolbar(.hidden, for: .navigationBar)

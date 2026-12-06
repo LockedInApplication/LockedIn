@@ -135,7 +135,9 @@ struct ChatView: View {
                     Button("Ask to lock in") { pendingLockIn = .request }
                         .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 case .requested(let id):
-                    Text("Waiting for both of you").font(.subheadline.weight(.semibold))
+                    Text("Lock in together").font(LockedInTheme.title(22, relativeTo: .title2))
+                    Label("You chose to lock in", systemImage: "checkmark.circle")
+                    Label("Waiting for their choice", systemImage: "clock")
                     Text("You’ve asked to lock in. You can keep chatting while they decide.")
                         .font(.footnote).foregroundStyle(LockedInTheme.muted)
                     Button("Withdraw request") { chooseLockIn(.withdraw(id)) }
@@ -145,12 +147,11 @@ struct ChatView: View {
                             .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                     }
                 case .received(let id):
-                    Text("You’ve been invited to lock in.").font(.subheadline.weight(.semibold))
+                    Text("Lock in together").font(LockedInTheme.title(22, relativeTo: .title2))
+                    Label("\(thread.partnerName) chose to lock in", systemImage: "checkmark.circle")
+                    Label("Waiting for your choice", systemImage: "clock")
                     Text("You can keep chatting either way.").font(.footnote).foregroundStyle(LockedInTheme.muted)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 16) { incomingLockInActions(id) }
-                        VStack(alignment: .leading) { incomingLockInActions(id) }
-                    }
+                    VStack(alignment: .leading) { incomingLockInActions(id) }
                 case .locked:
                     Text("You both chose to lock in.").font(.subheadline.weight(.semibold))
                     Button(openingTogether ? "Opening Together…" : "Open Together") {
@@ -179,14 +180,14 @@ struct ChatView: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(maxWidth: 560, alignment: .leading)
             .frame(maxWidth: .infinity)
-            .background(LockedInTheme.paper)
+            .background(LockedInTheme.blush)
             .disabled(store.isChoosingLockIn || !store.canUseChat)
         }
     }
 
     @ViewBuilder private func incomingLockInActions(_ id: UUID) -> some View {
-        Button("Lock in together") { pendingLockIn = .confirm(id) }
-            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        Button("Choose to lock in") { pendingLockIn = .confirm(id) }
+            .buttonStyle(LockedInPrimary())
         Button("Not now") { chooseLockIn(.pass(id)) }
             .font(.subheadline).frame(minHeight: 44)
     }

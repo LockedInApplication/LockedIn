@@ -314,7 +314,7 @@ struct TogetherView: View {
                 .font(.caption.weight(.semibold)).tracking(3)
                 .foregroundStyle(LockedInTheme.accent)
             (Text("You ") + Text("&").italic().foregroundColor(LockedInTheme.accent) + Text(verbatim: " \(partner)"))
-                .font(.system(.largeTitle, design: .serif))
+                .font(LockedInTheme.title())
                 .accessibilityAddTraits(.isHeader)
             Text("You both chose to lock in.").foregroundStyle(LockedInTheme.muted)
         }
@@ -372,7 +372,7 @@ struct TogetherView: View {
             }
             if store.isEditingNote { composer(partner: partner, replaces: store.isReplacingNote) }
         }
-        .lockedInCard()
+        .lockedInCard(surface: LockedInTheme.peach)
     }
 
     private func noteBlock(_ text: String, caption: String) -> some View {
@@ -436,13 +436,8 @@ struct TogetherView: View {
 
     private func spaceDestinations(relationshipID: UUID) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("Your space").font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
-            if store.littlePal != nil {
-                NavigationLink(value: TogetherRoute.littlePal(relationshipID)) {
-                    destinationRow("Our Little Pal", subtitle: "A little home for the pet you raise together", icon: "pawprint", indicator: "chevron.right")
-                }
-                .buttonStyle(.plain)
-            }
+            Text("Your space").font(LockedInTheme.title(24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 12)], alignment: .leading, spacing: 12) {
             if store.roomTalk != nil {
                 NavigationLink(value: TogetherRoute.talk(relationshipID)) {
                     destinationRow("Talk", subtitle: "Topics, check-ins, and Atlas", icon: "bubble.left.and.bubble.right", indicator: "chevron.right")
@@ -459,11 +454,18 @@ struct TogetherView: View {
                 destinationRow("Memories", subtitle: "Photos you’ve shared", icon: "photo.on.rectangle", indicator: "chevron.right")
             }
             .buttonStyle(.plain)
+            if store.littlePal != nil {
+                NavigationLink(value: TogetherRoute.littlePal(relationshipID)) {
+                    destinationRow("Our Little Pal", subtitle: "Raise a pet together", icon: "pawprint", indicator: "chevron.right")
+                }
+                .buttonStyle(.plain)
+            }
             if store.ourWeek != nil {
                 NavigationLink(value: TogetherRoute.ourWeek(relationshipID)) {
                     destinationRow("Our Week Together", subtitle: "A private look back", icon: "calendar.badge.clock", indicator: "chevron.right")
                 }
                 .buttonStyle(.plain)
+            }
             }
         }
     }
@@ -476,19 +478,18 @@ struct TogetherView: View {
     }
 
     private func destinationRow(_ title: String, subtitle: String, icon: String, indicator: String) -> some View {
-        HStack(spacing: 13) {
+        VStack(alignment: .leading, spacing: 8) {
             Image(systemName: icon)
-                .frame(width: 40, height: 40)
-                .background(LockedInTheme.blush, in: .circle)
+                .foregroundStyle(LockedInTheme.accent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline).foregroundStyle(LockedInTheme.ink)
+                Text(title).font(LockedInTheme.text(strong: true)).foregroundStyle(LockedInTheme.ink)
                 Text(subtitle).font(.subheadline).foregroundStyle(LockedInTheme.muted)
             }
-            Spacer(minLength: 6)
-            Image(systemName: indicator).font(.caption).accessibilityHidden(true)
         }
-        .frame(minHeight: 50)
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+        .background(LockedInTheme.blush, in: .rect(cornerRadius: 16))
         .contentShape(Rectangle())
     }
 }

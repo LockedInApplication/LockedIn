@@ -354,6 +354,7 @@ private struct WorkspaceTabs: View {
                         onDiscoveryProfile: store.discoveryProfile != nil ? { openDiscovery(.profile) } : nil)
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
+        .tint(LockedInTheme.accent)
         .onChange(of: palLinkRequest, initial: true) { _, request in
             if request != nil { tab = .together }
         }

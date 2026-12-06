@@ -1,15 +1,35 @@
+import CoreText
 import SwiftUI
 import UIKit
 
 enum LockedInTheme {
-    static let canvas = adaptive(0xfbf4ee, 0x211719)
-    static let paper = adaptive(0xfffaf6, 0x2e2022)
-    static let ink = adaptive(0x2a1a1c, 0xfff1e8)
-    static let muted = adaptive(0x735b5e, 0xd5b7ba)
-    static let accent = adaptive(0x8a2f3e, 0xf7adb9)
-    static let blush = adaptive(0xf3dcd5, 0x492a31)
-    static let rule = adaptive(0xead8cf, 0x60444a)
-    static let action = Color(uiColor: swatch(0x8a2f3e))
+    static let canvas = adaptive(0xfcfaf7, 0x1c1625)
+    static let paper = adaptive(0xffffff, 0x282033)
+    static let ink = adaptive(0x21192d, 0xf9f1ff)
+    static let muted = adaptive(0x63586d, 0xcfc2da)
+    static let accent = adaptive(0x38284e, 0xdcccfb)
+    static let blush = adaptive(0xeee8fb, 0x342842)
+    static let peach = adaptive(0xf5d9cc, 0x482e39)
+    static let rule = adaptive(0xe8e0ed, 0x51455e)
+    static let action = Color(uiColor: swatch(0x38284e))
+
+    private static let registerFonts: Void = {
+        for name in ["Fraunces", "Manrope"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Typography") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+    }()
+
+    static func title(_ size: CGFloat = 34, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
+        _ = registerFonts
+        return .custom("Fraunces-SemiBold", size: size, relativeTo: style)
+    }
+
+    static func text(_ size: CGFloat = 16, relativeTo style: Font.TextStyle = .body, strong: Bool = false) -> Font {
+        _ = registerFonts
+        return .custom(strong ? "Manrope-SemiBold" : "Manrope-Regular", size: size, relativeTo: style)
+    }
 
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         Color(uiColor: UIColor { traits in swatch(traits.userInterfaceStyle == .dark ? dark : light) })
@@ -37,7 +57,7 @@ struct LockedInWordmark: View {
         HStack(spacing: 10) {
             LockedInRings()
             (Text("Locked") + Text("In").italic().foregroundColor(LockedInTheme.accent))
-                .font(.system(.title2, design: .serif))
+                .font(LockedInTheme.title(24, relativeTo: .title2))
         }
         .foregroundStyle(LockedInTheme.ink)
         .accessibilityLabel("LockedIn")
@@ -58,6 +78,7 @@ struct WorkspacePage<Content: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .background(LockedInTheme.canvas.ignoresSafeArea())
         .foregroundStyle(LockedInTheme.ink)
+        .font(LockedInTheme.text())
     }
 }
 
@@ -66,7 +87,7 @@ struct LockedInPrimary: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(LockedInTheme.text(strong: true))
             .multilineTextAlignment(.center)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -78,10 +99,9 @@ struct LockedInPrimary: ButtonStyle {
 }
 
 extension View {
-    func lockedInCard() -> some View {
+    func lockedInCard(surface: Color = LockedInTheme.paper) -> some View {
         self.padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LockedInTheme.paper, in: .rect(cornerRadius: 23))
-            .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(LockedInTheme.rule).allowsHitTesting(false))
+            .background(surface, in: .rect(cornerRadius: 20))
     }
 }

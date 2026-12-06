@@ -29,9 +29,8 @@ struct DiscoverView: View {
     var body: some View {
         NavigationStack(path: $path) {
             WorkspacePage {
-                LockedInWordmark()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Discover").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                    Text("Discover").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
                     Text("Meet someone at your pace.").foregroundStyle(LockedInTheme.muted)
                 }
                 if sample {
@@ -604,7 +603,13 @@ private struct DiscoveryDraftSheet: View {
     var body: some View {
         NavigationStack {
             WorkspacePage {
-                Text("This stays private until you publish it.").foregroundStyle(LockedInTheme.muted)
+                if form.profile.published == nil {
+                    Label(form.access.requiresMatchingSetup ? "Step 1 of 3" : "Step 1 of 2", systemImage: "circle.lefthalf.filled")
+                        .font(LockedInTheme.text(13, relativeTo: .footnote, strong: true))
+                        .foregroundStyle(LockedInTheme.accent)
+                    Text("Create your profile").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
+                }
+                Label("Your draft stays private.", systemImage: "lock").foregroundStyle(LockedInTheme.muted)
                 VStack(alignment: .leading, spacing: 14) {
                     labeledField("Public name (required)") {
                         TextField("Public name", text: $draft.publicName).textContentType(.nickname)
@@ -799,7 +804,7 @@ struct DiscoveryProfilePreview: View {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(LockedInTheme.accent)
                 .accessibilityAddTraits(.isHeader)
             Label(fields.publicName, systemImage: avatarSymbol)
-                .font(.system(.title2, design: .serif))
+                .font(LockedInTheme.title(24, relativeTo: .title2))
             Text(fields.intention.label).foregroundStyle(LockedInTheme.muted)
             if let city = access.label(for: fields.areaId) { Text(city).foregroundStyle(LockedInTheme.muted) }
             if let publishedPhotoClient {

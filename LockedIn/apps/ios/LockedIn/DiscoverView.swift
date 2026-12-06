@@ -150,7 +150,6 @@ private struct DiscoveryProfileView: View {
                         visibility(access, profile: profile)
                         NavigationLink("Open Discovery profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
                     } else {
-                        visibility(access, profile: profile)
                         profileDetails(access, profile: profile)
                     }
                 } else if store.issue == nil {
@@ -162,6 +161,7 @@ private struct DiscoveryProfileView: View {
             }
         }
         .navigationTitle(visibilityOnly ? "Discovery visibility" : "Discovery profile")
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .refreshable { await store.load() }
@@ -285,10 +285,23 @@ private struct DiscoveryProfileView: View {
 
     @ViewBuilder private func profileDetails(_ access: DiscoveryProfileAccess, profile: OwnDiscoveryProfile) -> some View {
         if let published = profile.published {
+            HStack {
+                Label(visibilityStatus(access, profile: profile), systemImage: profile.paused || access.lockedIn ? "pause.circle" : "person.crop.circle")
+                    .font(LockedInTheme.text(14, relativeTo: .subheadline, strong: true))
+                    .foregroundStyle(LockedInTheme.accent)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(LockedInTheme.blush, in: .capsule)
+                Spacer(minLength: 0)
+            }
+            if access.canEdit && !profile.suspended {
+                Button { openSetupDraft(access, profile: profile) } label: {
+                    Label("Edit profile", systemImage: "pencil")
+                }.buttonStyle(LockedInPrimary()).disabled(store.isBusy)
+            }
             DiscoveryProfilePreview(title: "Published profile", fields: published, access: access,
                                     publishedPhotoClient: visible && !sample ? store.preferencesClient : nil)
         }
-        if access.canEdit && !profile.suspended {
+        if access.canEdit && !profile.suspended && (profile.published == nil || profile.hasUnpublishedChanges) {
             if let draft = profile.draft, profile.hasUnpublishedChanges {
                 DiscoveryProfilePreview(title: "Private draft", fields: draft, access: access)
             }
@@ -298,12 +311,13 @@ private struct DiscoveryProfileView: View {
                     Text("Start with a name and make it yours. You can save a draft without sharing it.")
                         .foregroundStyle(LockedInTheme.muted)
                 }
-                Button(profile.draft == nil && profile.published == nil ? "Set up your profile" : "Edit private draft") {
-                    store.clearIssue()
-                    editor = DiscoveryDraftForm(profile: profile, access: access)
+                if profile.published == nil {
+                    Button(profile.draft == nil ? "Set up your profile" : "Edit private draft") {
+                        openSetupDraft(access, profile: profile)
+                    }
+                    .font(.headline).frame(minHeight: 44)
+                    .disabled(store.isBusy)
                 }
-                .font(.headline).frame(minHeight: 44)
-                .disabled(store.isBusy)
                 if profile.hasUnpublishedChanges {
                     if store.needsPhotoReview {
                         Text("Check your photo status. Only approved photos can be published.")
@@ -323,17 +337,25 @@ private struct DiscoveryProfileView: View {
             .lockedInCard()
         }
         if !sample {
+            VStack(alignment: .leading, spacing: 8) {
+            Text("Profile settings").font(LockedInTheme.title(23, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
             if access.canManagePhotos || profile.published?.photoIds?.isEmpty == false ||
                 profile.draft?.photoIds?.isEmpty == false || store.issue == .discoveryPhotosNeedReview {
-                NavigationLink("Manage profile photos", value: DiscoveryRoute.photos).frame(minHeight: 44)
+                NavigationLink(value: DiscoveryRoute.photos) {
+                    Label("Manage profile photos", systemImage: "photo.on.rectangle")
+                }.frame(minHeight: 44)
             }
             if access.canManageMatching {
-                NavigationLink("Matching preferences", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44)
+                NavigationLink(value: DiscoveryRoute.preferences(.matching)) {
+                    Label("Matching preferences", systemImage: "slider.horizontal.3")
+                }.frame(minHeight: 44)
             }
             if access.needsLocation {
                 NavigationLink("Confirm your location", value: DiscoveryRoute.preferences(.location, access.location)).frame(minHeight: 44)
             }
+            }.lockedInCard(surface: LockedInTheme.blush)
         }
+        visibility(access, profile: profile)
     }
 }
 
@@ -539,6 +561,52 @@ private struct DiscoveryPhotosView: View {
         guard !Task.isCancelled else { return }
         issue = (error as? LockedInError)?.copy ?? "Couldn’t update your photos. Refresh photo status and try again."
         await onFailure(error)
+    }
+}
+
+private struct DiscoveryPublishedGallery: View {
+    let client: DiscoveryPreferencesClient
+    let ids: [UUID]
+    @State private var selection = 0
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if ids.count == 1, let id = ids.first {
+                photo(id)
+            } else {
+                TabView(selection: $selection) {
+                    ForEach(ids.indices, id: \.self) { index in
+                        photo(ids[index]).tag(index)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(height: 320)
+                HStack {
+                    control("Previous photo", icon: "chevron.left", offset: -1)
+                    Spacer()
+                    Text("\(selection + 1) of \(ids.count)")
+                        .font(LockedInTheme.text(13, relativeTo: .footnote))
+                        .accessibilityLabel("Photo \(selection + 1) of \(ids.count)")
+                    Spacer()
+                    control("Next photo", icon: "chevron.right", offset: 1)
+                }
+            }
+        }
+    }
+
+    private func photo(_ id: UUID) -> some View {
+        DiscoveryOwnPhotoThumbnail(client: client, id: id, publishedPreview: true)
+            .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 320)
+            .background(LockedInTheme.blush, in: .rect(cornerRadius: 14))
+    }
+
+    private func control(_ label: String, icon: String, offset: Int) -> some View {
+        Button { selection += offset } label: {
+            Image(systemName: icon).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(!ids.indices.contains(selection + offset))
     }
 }
 
@@ -819,8 +887,9 @@ struct DiscoveryProfilePreview: View {
             Text(fields.intention.label).foregroundStyle(LockedInTheme.muted)
             if let city = access.label(for: fields.areaId) { Text(city).foregroundStyle(LockedInTheme.muted) }
             if let publishedPhotoClient {
-                ForEach((fields.photoIds ?? []).compactMap { UUID(uuidString: $0) }, id: \.self) { id in
-                    DiscoveryOwnPhotoThumbnail(client: publishedPhotoClient, id: id, publishedPreview: true)
+                let ids = (fields.photoIds ?? []).compactMap { UUID(uuidString: $0) }
+                if !ids.isEmpty {
+                    DiscoveryPublishedGallery(client: publishedPhotoClient, ids: ids).id(ids)
                 }
             }
             if !fields.bio.isEmpty { Text(fields.bio) }

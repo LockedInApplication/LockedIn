@@ -513,25 +513,36 @@ private struct ProfileView: View {
 
     var body: some View {
         WorkspacePage {
-            LockedInWordmark()
-            Text("Profile").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(account.name ?? "Your profile").font(.system(.title2, design: .serif))
-                if store.isSample {
-                    Text("Sample account").foregroundStyle(LockedInTheme.muted)
-                } else {
-                    Text(verbatim: account.email).foregroundStyle(LockedInTheme.muted)
-                    Link("Profile and settings on the web", destination: LockedInSite.page("/profile"))
-                        .frame(minHeight: 44, alignment: .leading)
-                    Link("Together privacy notice", destination: LockedInSite.page("/privacy"))
-                        .frame(minHeight: 44, alignment: .leading)
+            Text("Profile").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 14) {
+                Image(systemName: "person.crop.circle.fill")
+                    .font(.system(size: 42)).foregroundStyle(LockedInTheme.accent).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(account.name ?? "Your account").font(LockedInTheme.title(25, relativeTo: .title2))
+                    Text(store.isSample ? "Sample account" : account.email)
+                        .font(LockedInTheme.text(14, relativeTo: .subheadline))
+                        .foregroundStyle(LockedInTheme.muted)
                 }
-                if let onDiscoveryProfile {
-                    Button("Discovery profile", action: onDiscoveryProfile)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
+            }.lockedInCard(surface: LockedInTheme.blush)
+            if let onDiscoveryProfile {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Discovery profile").font(LockedInTheme.title(23, relativeTo: .title2))
+                    Text("Preview what people see and manage your photos.").foregroundStyle(LockedInTheme.muted)
+                    Button("Open Discovery profile", action: onDiscoveryProfile).buttonStyle(LockedInPrimary())
+                }.lockedInCard()
             }
-            .lockedInCard()
+            if !store.isSample {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Account & privacy").font(LockedInTheme.title(23, relativeTo: .title2))
+                    Link(destination: LockedInSite.page("/profile")) {
+                        Label("Account settings on the web", systemImage: "arrow.up.right").frame(minHeight: 44)
+                    }
+                    Link(destination: LockedInSite.page("/privacy")) {
+                        Label("Together privacy notice", systemImage: "lock.shield").frame(minHeight: 44)
+                    }
+                }
+                .lockedInCard()
+            }
             Button(store.isSample ? "Exit sample space" : "Log out") { Task { await store.signOut() } }
                 .frame(minHeight: 44, alignment: .leading)
                 .disabled(store.isBusy)

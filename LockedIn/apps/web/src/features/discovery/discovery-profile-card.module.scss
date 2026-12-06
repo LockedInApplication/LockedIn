@@ -27,3 +27,43 @@
   justify-items: start;
   padding-block-start: .875rem;
 }
+.ownerPreview {
+  display: grid;
+  gap: clamp(1.1rem, 3vw, 2rem);
+  align-items: start;
+  &[data-has-photos] { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); }
+}
+.ownerDetails {
+  display: grid;
+  min-width: 0;
+  gap: .9rem;
+  > p { margin: 0; }
+  .identity h2 { margin: 0; font: 600 clamp(1.55rem, 4vw, 2.3rem)/1.1 var(--font-serif); }
+  h3 { margin: 0 0 .25rem; font-size: .93rem; }
+  .interests { margin-block-start: .2rem; }
+  .interests li { background: var(--connection-lilac, var(--love-blush)); }
+}
+.ownerGallery { display: grid; min-width: 0; gap: .55rem; }
+.ownerPhotoFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--member-divider);
+  border-radius: 16px;
+  background: var(--love-paper);
+  .photo { object-fit: contain; }
+}
+.photoBar, .photoPages { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.photoBar { justify-content: space-between; color: var(--member-muted); font-size: .8rem; }
+.ownerGallery .photoPages button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: .25rem;
+  border-radius: 999px;
+  &[aria-pressed="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+}
+@media (max-width: 700px) {
+  .ownerPreview[data-has-photos] { grid-template-columns: minmax(0, 1fr); }
+}

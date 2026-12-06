@@ -6,8 +6,6 @@
 .main h2 {font-size:1.45rem;line-height:1.2;margin:0 0 12px;}
 .main p {line-height:1.6;}
 .nav,.actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
-.visibilityActions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;scroll-margin-block-start:84px;}
-.visibilityHint {margin-block-start:.5rem;color:var(--member-muted, var(--brand-muted));font-size:.875rem;}
 .actions > button {flex:0 0 auto;}
 .actions > [role="alert"] {flex:0 0 100%;}
 .browseActions {align-items:flex-end;}
@@ -71,6 +69,25 @@
 }
 .main .peopleList h2 { font: 600 clamp(1.25rem, 2.5vw, 1.65rem)/1.15 var(--font-serif); }
 .personDetail > .eyebrow { margin-block: 0 1rem; text-align: center; }
+.ownerVisibility {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .8rem 1.25rem;
+  align-items: center;
+  margin-block: 0 1.1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--member-divider);
+  border-radius: 20px;
+  background: var(--connection-lilac, var(--love-blush));
+  scroll-margin-block-start: 84px;
+}
+.ownerVisibilityCopy { display: grid; gap: .3rem; min-width: 0; }
+.ownerVisibilityCopy p { color: var(--member-muted); font-size: .9rem; }
+.ownerVisibilityTitle { display: flex; gap: .4rem .55rem; align-items: center; flex-wrap: wrap; }
+.main .ownerVisibilityTitle h2 { margin: 0; font: 600 1.3rem/1.2 var(--font-serif); }
+.ownerVisibility .status[data-inactive] { color: var(--action); background: var(--paper); }
+.ownerVisibilityActions { justify-content: flex-end; max-width: 20rem; }
+.ownerPreviewPanel > .eyebrow { text-align: start; }
 .peopleList .list { display: grid; gap: .4rem; border: 0; }
 .peopleList .list li { min-width: 0; border: 0; }
 .peopleList .list .candidateRow {
@@ -190,6 +207,8 @@
 .explore {background:transparent;white-space:nowrap;font-size:.9rem;}
 @media(max-width:700px){.main{padding:18px 16px 44px;}.grid{grid-template-columns:1fr;gap:0;}.nav{gap:6px;margin-bottom:18px;padding-bottom:14px;}.nav button{font-size:.85rem;padding:8px 10px;}.radar{gap:8px;padding:12px;}}
 @media(max-width:700px){
+  .ownerVisibility { grid-template-columns: minmax(0, 1fr); }
+  .ownerVisibilityActions { justify-content: flex-start; max-width: none; }
   .peopleLayout { grid-template-columns: minmax(0, 1fr); }
   .peopleList .list { grid-auto-flow: column; grid-auto-columns: minmax(9rem, 58%); overflow-x: auto; padding: .25rem .2rem .5rem; }
   .peopleList .list .candidateRow { block-size: 100%; }

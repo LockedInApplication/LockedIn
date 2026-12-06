@@ -91,12 +91,12 @@ struct DiscoveryResults: View {
         }
         if !sample {
             if store.access?.canManageMatching == true {
-                DiscoveryWebLink("Matching preferences on the web", path: "/discover/matching")
+                NavigationLink("Matching preferences", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44)
             }
             if store.access?.location?.required == true {
-                DiscoveryWebLink("Update confirmed area on the web", path: "/discover")
+                NavigationLink("Update confirmed area", value: DiscoveryRoute.preferences(.location, store.access?.location)).frame(minHeight: 44)
             } else if store.distance?.configured == true || store.distance?.preference != nil {
-                DiscoveryWebLink("Distance preferences on the web", path: "/discover")
+                NavigationLink("Distance preferences", value: DiscoveryRoute.preferences(.distance)).frame(minHeight: 44)
             }
         }
     }
@@ -114,9 +114,9 @@ struct DiscoveryResults: View {
             case .profileCity:
                 NavigationLink("Set up your profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
             case .matching:
-                if !sample { DiscoveryWebLink("Set up matching on the web", path: "/discover/matching") }
+                if !sample { NavigationLink("Set up private matching", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44) }
             case .location:
-                if !sample { DiscoveryWebLink("Confirm your location on the web", path: "/discover") }
+                if !sample { NavigationLink("Confirm your location", value: DiscoveryRoute.preferences(.location, store.access?.location)).frame(minHeight: 44) }
             case .unavailable: EmptyView()
             }
             Button("Go to Inbox", action: onInbox).frame(minHeight: 44)

@@ -2,7 +2,7 @@ import Foundation
 
 public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanService {
     typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
-    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn, roadmapPlan, memoryUpload, memoryEdit, roomTalk, checkIn, atlas, discoveryProfile, discoveryBrowse, littlePal }
+    enum RequestPurpose: Equatable { case standard, directInvite, directLockIn, roadmapPlan, memoryUpload, memoryEdit, roomTalk, checkIn, atlas, discoveryProfile, discoveryBrowse, discoveryMatching, littlePal }
 
     private static let openingTimeout: TimeInterval = 90
     private static let requestTimeout: TimeInterval = 15
@@ -263,6 +263,18 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanSe
                 }
             }
         }
+        if purpose == .discoveryMatching {
+            switch (status, problem?.error) {
+            case (400, _): throw DiscoveryPreferenceError.invalidMatching
+            case (409, "Your saved matching preferences changed. Reload them before saving again."):
+                throw DiscoveryPreferenceError.matchingChanged
+            case (409, "Confirm your birthday to continue after a change or recent removal."):
+                throw DiscoveryPreferenceError.birthdayConfirmation
+            case (409, "You can change your birthday or set up again once the 30-day correction window ends."):
+                throw DiscoveryPreferenceError.birthdayCooldown
+            default: break
+            }
+        }
         if purpose == .discoveryBrowse {
             switch (status, problem?.error) {
             case (403, "Confirm your current location before using local Discovery."):
@@ -272,6 +284,7 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanSe
             case (409, "Your Discovery preferences changed. Refresh your search."), (400, "Please check your discovery search."):
                 throw LockedInError.discoveryBrowseChanged
             case (400, "Please check your safety request."): throw LockedInError.invalidReport
+            case (400, "Search for your location again before saving."): throw DiscoveryPreferenceError.invalidLocationToken
             case (403, _): throw LockedInError.discoveryProfileUnavailable
             case (404, _): throw LockedInError.discoveryCandidateUnavailable
             default: break // Account changes still fail closed.

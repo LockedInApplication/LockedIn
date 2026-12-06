@@ -300,6 +300,7 @@ private struct WorkspaceTabs: View {
                 if let discovery = store.discoveryProfile {
                     DiscoverView(store: discovery, browse: store.discoveryBrowse, sample: store.isSample,
                                  active: tab == .discover && phase == .active && !covered,
+                                 keepsLocationRequest: tab == .discover && phase != .background,
                                  path: $discoveryPath, onInbox: openInbox, onBackToTogether: {
                         discoveryPath.removeAll()
                         tab = .together

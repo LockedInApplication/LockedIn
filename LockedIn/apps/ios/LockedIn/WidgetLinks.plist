@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Confirm your current area for local Discover. Other people don’t see your precise location.</string>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>com.lockedinapplication.lockedin.little-pal</string>
     <key>CFBundleURLSchemes</key><array><string>lockedin</string></array>

@@ -5,7 +5,7 @@ public struct DiscoveryProfileAccess: Decodable, Equatable, Sendable {
         public let id: String
         public let label: String
     }
-    public struct Location: Decodable, Equatable, Sendable {
+    public struct Location: Decodable, Hashable, Sendable {
         public let required: Bool
         public let mode: String?
         public let areaId: String?

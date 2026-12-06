@@ -1,13 +1,17 @@
 import LockedInKit
 import SwiftUI
 
-enum DiscoveryRoute: Hashable { case profile, visibility, candidate(UUID) }
+enum DiscoveryRoute: Hashable {
+    case profile, visibility, candidate(UUID)
+    case preferences(DiscoveryPreferencePage, DiscoveryProfileAccess.Location? = nil)
+}
 
 struct DiscoverView: View {
     let store: DiscoveryProfileStore
     let browse: DiscoveryBrowseStore?
     let sample: Bool
     let active: Bool
+    let keepsLocationRequest: Bool
     @Binding var path: [DiscoveryRoute]
     let onInbox: () -> Void
     let onBackToTogether: () -> Void
@@ -57,6 +61,14 @@ struct DiscoverView: View {
                             if path.last == route { path.removeLast() }
                         }
                     }
+                case .preferences(let page, let location):
+                    if let client = store.preferencesClient,
+                       (page == .location ? keepsLocationRequest : active), path.last == route {
+                        DiscoveryPreferenceScreen(page: page, client: client, location: location,
+                                                  onFailure: store.handlePreferencesFailure) {
+                            if path.last == route { path.removeLast() }
+                        }
+                    }
                 }
             }
         }
@@ -64,6 +76,10 @@ struct DiscoverView: View {
             guard !active else { return }
             store.hidePrivateContent()
             if case .candidate = path.last { path.removeLast() }
+            if case .preferences(let page, _) = path.last, page != .location || !keepsLocationRequest { path.removeLast() }
+        }
+        .onChange(of: keepsLocationRequest) { _, keep in
+            if !keep, case .preferences(.location, _) = path.last { path.removeLast() }
         }
         .onChange(of: path) { before, routes in
             if routes.isEmpty { store.hidePrivateContent() }
@@ -162,12 +178,11 @@ private struct DiscoveryProfileView: View {
                 Button("Create your profile") { openSetupDraft(access, profile: profile) }
                     .buttonStyle(LockedInPrimary()).disabled(store.isBusy)
             } else if access.needsMatching {
-                Text("Your birthday and preferences won’t appear on your profile. Set them on the web, then return here to finish.")
+                Text("Your birthday and preferences won’t appear on your profile.")
                     .foregroundStyle(LockedInTheme.muted)
                 if !sample {
-                    DiscoveryWebLink("Set private preferences on the web", path: "/discover/matching")
-                    Button("Check saved preferences") { Task { await store.load() } }
-                        .frame(minHeight: 44).disabled(store.isBusy)
+                    NavigationLink("Set private preferences", value: DiscoveryRoute.preferences(.matching))
+                        .buttonStyle(LockedInPrimary()).disabled(store.isBusy)
                 }
                 Button("Edit private draft") { openSetupDraft(access, profile: profile) }
                     .frame(minHeight: 44).disabled(store.isBusy)
@@ -222,7 +237,7 @@ private struct DiscoveryProfileView: View {
                 Text("People won’t find you in Discover. Existing connections may still see your published profile.")
                     .foregroundStyle(LockedInTheme.muted)
             } else if access.needsMatching || access.needsLocation {
-                Text("Your profile is published. Finish Discovery setup on the web to appear in people’s results.")
+                Text("Your profile is published. Finish Discovery setup to appear in people’s results.")
                     .foregroundStyle(LockedInTheme.muted)
             } else {
                 Text("Eligible people can find your published profile. Pausing won’t close your chats.")
@@ -288,10 +303,10 @@ private struct DiscoveryProfileView: View {
                 DiscoveryWebLink("Manage profile photos on the web", path: "/discover/profile#discovery-photos-heading")
             }
             if access.canManageMatching {
-                DiscoveryWebLink("Matching preferences on the web", path: "/discover/matching")
+                NavigationLink("Matching preferences", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44)
             }
             if access.needsLocation {
-                DiscoveryWebLink("Confirm your location on the web", path: "/discover")
+                NavigationLink("Confirm your location", value: DiscoveryRoute.preferences(.location, access.location)).frame(minHeight: 44)
             }
         }
     }

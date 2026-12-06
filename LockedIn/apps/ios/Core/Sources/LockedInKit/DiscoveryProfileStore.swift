@@ -23,6 +23,15 @@ public struct DiscoveryProfileConfirmation: Identifiable, Equatable, Sendable {
 
     private let service: any DiscoveryProfileService
     private let ownerID: String
+    public var preferencesClient: DiscoveryPreferencesClient? {
+        guard isValid, let api = service as? LockedInAPI else { return nil }
+        return DiscoveryPreferencesClient(api: api, ownerID: ownerID)
+    }
+
+    public func handlePreferencesFailure(_ error: any Error) async {
+        guard let failure = error as? LockedInError, failure.endsSession else { return }
+        await accept(failure, visit: currentVisit)
+    }
     private let onSessionFailure: @MainActor (LockedInError) async -> Void
     @ObservationIgnored private var currentVisit = UUID()
     @ObservationIgnored private var isValid = true

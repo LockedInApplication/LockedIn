@@ -274,7 +274,10 @@ private struct DiscoveryProfileView: View {
     }
 
     @ViewBuilder private func profileDetails(_ access: DiscoveryProfileAccess, profile: OwnDiscoveryProfile) -> some View {
-        if let published = profile.published { DiscoveryProfilePreview(title: "Published profile", fields: published, access: access) }
+        if let published = profile.published {
+            DiscoveryProfilePreview(title: "Published profile", fields: published, access: access,
+                                    publishedPhotoClient: visible && !sample ? store.preferencesClient : nil)
+        }
         if access.canEdit && !profile.suspended {
             if let draft = profile.draft, profile.hasUnpublishedChanges {
                 DiscoveryProfilePreview(title: "Private draft", fields: draft, access: access)
@@ -532,16 +535,34 @@ private struct DiscoveryPhotosView: View {
 private struct DiscoveryOwnPhotoThumbnail: View {
     let client: DiscoveryPreferencesClient
     let id: UUID
+    var publishedPreview = false
     @State private var image: UIImage?
+    @State private var failed = false
+    @State private var attempt = 0
 
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220).accessibilityLabel("Your Discovery photo")
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: publishedPreview ? 420 : 220)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel(publishedPreview ? "Your published Discovery photo" : "Your Discovery photo")
+            } else if publishedPreview {
+                if failed {
+                    Button("Retry photo") { attempt += 1 }.frame(minHeight: 44)
+                } else {
+                    ProgressView("Loading photo…").frame(maxWidth: .infinity, minHeight: 100)
+                }
             }
         }
-        .task(id: id) {
-            if let bytes = try? await client.photoBytes(id), !Task.isCancelled { image = UIImage(data: bytes) }
+        .task(id: attempt) {
+            failed = false
+            let bytes = try? await client.photoBytes(id)
+            guard !Task.isCancelled else { return }
+            image = bytes.flatMap { UIImage(data: $0) }
+            failed = image == nil
         }
     }
 }
@@ -771,6 +792,7 @@ struct DiscoveryProfilePreview: View {
     let title: String
     let fields: DiscoveryProfileFields
     let access: DiscoveryProfileAccess
+    var publishedPhotoClient: DiscoveryPreferencesClient? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -780,6 +802,11 @@ struct DiscoveryProfilePreview: View {
                 .font(.system(.title2, design: .serif))
             Text(fields.intention.label).foregroundStyle(LockedInTheme.muted)
             if let city = access.label(for: fields.areaId) { Text(city).foregroundStyle(LockedInTheme.muted) }
+            if let publishedPhotoClient {
+                ForEach((fields.photoIds ?? []).compactMap { UUID(uuidString: $0) }, id: \.self) { id in
+                    DiscoveryOwnPhotoThumbnail(client: publishedPhotoClient, id: id, publishedPreview: true)
+                }
+            }
             if !fields.bio.isEmpty { Text(fields.bio) }
             if !fields.interests.isEmpty { Text("Interests: \(fields.interests.joined(separator: ", "))") }
             if let pace = fields.pace, !pace.isEmpty { Text("Communication pace: \(pace)") }
@@ -793,7 +820,7 @@ struct DiscoveryProfilePreview: View {
                     Text(prompt.answer)
                 }
             }
-            if let count = fields.photoIds?.count, count > 0 {
+            if publishedPhotoClient == nil, let count = fields.photoIds?.count, count > 0 {
                 Text("\(count) \(count == 1 ? "photo" : "photos")")
                     .font(.footnote).foregroundStyle(LockedInTheme.muted)
             }

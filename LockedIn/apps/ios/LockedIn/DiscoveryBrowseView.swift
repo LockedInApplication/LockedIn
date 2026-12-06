@@ -9,7 +9,9 @@ struct DiscoveryResults: View {
     let onTogether: () -> Void
 
     var body: some View {
-        if let gate = store.gate {
+        if store.gate == .unpublished {
+            unpublishedCard
+        } else if let gate = store.gate {
             blocked(gate)
         } else if let issue = store.issue {
             VStack(alignment: .leading, spacing: 10) {
@@ -101,13 +103,6 @@ struct DiscoveryResults: View {
 
     private func blocked(_ gate: DiscoveryBrowseGate) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if gate == .unpublished {
-                Image(systemName: "person.text.rectangle")
-                    .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(LockedInTheme.accent)
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .accessibilityHidden(true)
-            }
             Text(title(gate)).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
             Text(detail(gate)).foregroundStyle(LockedInTheme.muted)
             switch gate {
@@ -115,9 +110,7 @@ struct DiscoveryResults: View {
                 Button("Open Together", action: onTogether).frame(minHeight: 44)
             case .paused:
                 NavigationLink("Manage visibility", value: DiscoveryRoute.visibility).frame(minHeight: 44)
-            case .unpublished:
-                NavigationLink("Set up your profile", value: DiscoveryRoute.profile).buttonStyle(LockedInPrimary())
-                Text("Your draft stays private.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+            case .unpublished: EmptyView()
             case .profileCity:
                 NavigationLink("Set up your profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
             case .matching:
@@ -128,6 +121,31 @@ struct DiscoveryResults: View {
             }
             Button("Go to Inbox", action: onInbox).frame(minHeight: 44)
         }
+        .lockedInCard()
+    }
+
+    private var unpublishedCard: some View {
+        VStack(spacing: 14) {
+            DiscoverWelcomeIllustration()
+                .aspectRatio(2, contentMode: .fit)
+                .frame(maxWidth: 248)
+                .accessibilityHidden(true)
+            Text(title(.unpublished))
+                .font(.system(.largeTitle, design: .serif).weight(.semibold))
+                .foregroundStyle(LockedInTheme.accent)
+                .accessibilityAddTraits(.isHeader)
+            Text(detail(.unpublished))
+                .foregroundStyle(LockedInTheme.muted)
+            NavigationLink("Set up your profile", value: DiscoveryRoute.profile)
+                .buttonStyle(LockedInPrimary())
+                .padding(.top, 8)
+            Text("Your draft stays private.")
+                .font(.system(.subheadline, design: .serif).italic())
+                .foregroundStyle(LockedInTheme.muted)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
         .lockedInCard()
     }
 
@@ -151,6 +169,64 @@ struct DiscoveryResults: View {
         case .matching: "We show people when your preferences fit both ways."
         case .location: "Confirm your area before browsing nearby. Other people won’t see your precise location."
         case .profileCity: "Publish your profile with a supported city, then come back to browse."
+        }
+    }
+}
+
+private struct DiscoverWelcomeIllustration: View {
+    var body: some View {
+        Canvas { context, size in
+            var context = context
+            context.scaleBy(x: size.width / 250, y: size.height / 125)
+            let ink = GraphicsContext.Shading.color(LockedInTheme.accent)
+            let paper = GraphicsContext.Shading.color(LockedInTheme.blush)
+            let stroke = StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
+            func draw(_ path: Path, fill: GraphicsContext.Shading? = nil) {
+                if let fill { context.fill(path, with: fill) }
+                context.stroke(path, with: ink, style: stroke)
+            }
+            draw(Path(ellipseIn: CGRect(x: 160, y: 89, width: 72, height: 19)), fill: paper)
+            draw(Path { p in
+                p.move(to: CGPoint(x: 211, y: 59))
+                p.addCurve(to: CGPoint(x: 210, y: 84), control1: CGPoint(x: 245, y: 48), control2: CGPoint(x: 239, y: 88))
+                p.move(to: CGPoint(x: 214, y: 64))
+                p.addQuadCurve(to: CGPoint(x: 213, y: 78), control: CGPoint(x: 235, y: 57))
+            })
+            draw(Path { p in
+                p.move(to: CGPoint(x: 169, y: 56))
+                p.addQuadCurve(to: CGPoint(x: 183, y: 95), control: CGPoint(x: 171, y: 91))
+                p.addQuadCurve(to: CGPoint(x: 207, y: 94), control: CGPoint(x: 194, y: 100))
+                p.addQuadCurve(to: CGPoint(x: 219, y: 56), control: CGPoint(x: 218, y: 88))
+                p.closeSubpath()
+            }, fill: paper)
+            draw(Path(ellipseIn: CGRect(x: 169, y: 51, width: 50, height: 10)), fill: ink)
+            draw(Path { p in
+                for x in [191.0, 201.0] {
+                    p.move(to: CGPoint(x: x, y: 44))
+                    p.addCurve(to: CGPoint(x: x + 9, y: 8), control1: CGPoint(x: x - 12, y: 29), control2: CGPoint(x: x + 20, y: 23))
+                }
+            })
+            draw(Path { p in
+                p.move(to: CGPoint(x: 45, y: 108))
+                p.addLines([CGPoint(x: 62, y: 49), CGPoint(x: 86, y: 106), CGPoint(x: 45, y: 108)])
+                p.closeSubpath()
+            }, fill: paper)
+            draw(Path { p in
+                p.addLines([CGPoint(x: 62, y: 49), CGPoint(x: 155, y: 40), CGPoint(x: 178, y: 111), CGPoint(x: 84, y: 119)])
+                p.closeSubpath()
+            }, fill: paper)
+            for (x, y) in [(104.0, 95.0), (14.0, 118.0)] {
+                draw(Path { p in
+                    p.move(to: CGPoint(x: x, y: y))
+                    p.addQuadCurve(to: CGPoint(x: x + 32, y: y - 29), control: CGPoint(x: x + 22, y: y - 13))
+                    for (dx, dy) in [(10.0, -8.0), (20.0, -17.0)] {
+                        let a = CGPoint(x: x + dx, y: y + dy)
+                        p.move(to: a)
+                        p.addQuadCurve(to: a, control: CGPoint(x: a.x - 12, y: a.y - 27))
+                        p.addQuadCurve(to: a, control: CGPoint(x: a.x + 28, y: a.y - 10))
+                    }
+                })
+            }
         }
     }
 }

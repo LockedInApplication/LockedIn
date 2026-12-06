@@ -34,6 +34,21 @@ it("leads with the first published photo in Discover without exposing draft medi
   expect(html).not.toContain(draftPhoto);
 });
 
+it("shows an owner’s details first and one published photo at a time", () => {
+  const answered = { ...profile, prompts: [{ key: "sunday" as const, answer: "A long walk." }] };
+  const html = renderToStaticMarkup(<DiscoveryProfileCard ownerPreview profile={answered} photoIds={publishedPhotos}/>);
+  const name = html.indexOf("<h2>Sam</h2>");
+  expect(name).toBeGreaterThanOrEqual(0);
+  expect(html.indexOf(publishedPhotos[0])).toBeGreaterThan(name);
+  expect(html).not.toContain(publishedPhotos[1]);
+  expect(html).not.toContain(draftPhoto);
+  expect(html).toContain("A long walk.");
+  expect(html).toContain("Photo 1 of 2");
+  expect(html).toMatch(/aria-label="Show photo 1"[^>]*aria-pressed="true"/);
+  expect(html).toMatch(/aria-label="Show photo 2"[^>]*aria-pressed="false"/);
+  expect(renderToStaticMarkup(<DiscoveryProfileCard ownerPreview profile={profile}/>)).not.toContain("Published photos");
+});
+
 it("shows the profile answer and offers a reply only on a peer card", () => {
   const answered = { ...profile, promptAnswer: "Make the time." };
   expect(renderToStaticMarkup(<DiscoveryProfileCard profile={answered}/>)).toContain("Make the time.");

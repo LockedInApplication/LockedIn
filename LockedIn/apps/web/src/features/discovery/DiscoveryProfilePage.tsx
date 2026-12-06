@@ -35,6 +35,9 @@ function ProfileEditor(){
   const previewArea=me.location?.required?me.location.areaId:published?.areaId;
   const worldwide=me.location?.mode==="worldwide";
   const needsLocation=me.location?.required&&!(worldwide?me.location.expiresAt:previewArea);
+  const paused=!!own.value?.paused;
+  const suspended=!!own.value?.suspended;
+  const lockedPause=!!published&&paused&&me.discoveryLockedIn;
   const guided=!!own.value&&canManage&&!published&&!own.value.suspended&&!own.value.paused;
   const needsMatching=!!me.matching&&!me.matching.complete;
   const step=!own.value?.draft||backStep==="draft"?"draft":needsMatching||backStep==="matching"?"matching":"review";
@@ -62,26 +65,34 @@ function ProfileEditor(){
   }
   if(manageMatching)return <><h1>Discovery matching</h1><DiscoveryMatchPreferences onCancel={()=>setManageMatching(false)} onSaved={value=>{setManageMatching(false);setNotice(value.settings?"Matching preferences saved.":"Matching setup removed. Existing chats are unchanged.");}}/></>;
   return <><header className={styles.discoverHeading}>
-    <p className={styles.eyebrow}>Discovery visibility</p>
+    <p className={styles.eyebrow}>Public profile</p>
     <h1>{viewing?"My Discovery profile":"Edit Discovery profile"}</h1>
     <p>Choose what people can see in Discover. Your account settings stay separate.</p>
   </header>{notice?<p role="status" className={styles.notice}>{notice}</p>:null}{own.error?<p role="alert">{own.error}<button onClick={own.retry}>Try again</button></p>:null}{!own.value&&!own.error?<p role="status">Loading your profile…</p>:null}{own.value?<>
-    <div className={`${styles.actions} ${styles.discoveryPanel}`}>
-      <div className={styles.visibilityActions} id={discoveryVisibilityAnchor} ref={visibilityControls}
-        role="group" aria-label="Discovery visibility" tabIndex={-1}>
-        <span className={styles.status}>{published ? own.value.paused ? "Paused" : "Published" : "Not published"}</span>
-        {published?<button type="button" disabled={busy||dirty||(own.value.paused&&!me.canDiscover)} onClick={()=>void visibility(!own.value!.paused)}>
-          {own.value.paused?"Resume visibility":"Pause discovery"}
-        </button>:null}
+    <div className={styles.ownerVisibility} id={discoveryVisibilityAnchor} ref={visibilityControls}
+      role="group" aria-labelledby="owner-visibility-title" tabIndex={-1}>
+      <div className={styles.ownerVisibilityCopy}>
+        <div className={styles.ownerVisibilityTitle}>
+          <h2 id="owner-visibility-title">Discovery visibility</h2>
+          <span className={styles.status} data-inactive={!published||paused||suspended||undefined}>
+            {suspended ? "Unavailable" : published ? paused ? "Paused" : "Published" : "Not published"}
+          </span>
+        </div>
+        <p>{suspended?"Your profile is currently unavailable in Discover.":lockedPause?"Your profile is hidden from Discover while you’re locked in.":paused?"Your profile is hidden from Discover.":!published?"Your draft stays private until you publish it.":me.matching&&!me.matching.complete?"Complete matching setup to appear in Discover.":needsLocation?"Confirm your location in Discover to appear nearby.":"Eligible people can find your published profile in Discover."}</p>
+        {published&&paused&&!suspended?<p>Existing connections can still see your published profile.</p>:null}
       </div>
-      {published&&canManage?<button type="button" className={styles.primary} disabled={busy||dirty} onClick={()=>setEditing(viewing)}>{viewing?"Edit profile":"View published profile"}</button>:null}
-      {!viewing&&hasPhotoEditor?<button type="button" onClick={()=>{const target=document.getElementById("discovery-photos-heading");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start"});}}>Manage photos</button>:null}
-      {me.matching&&(me.canDiscover||me.matching.complete)||me.hasSavedMatchingSettings?<button type="button" disabled={busy||dirty} onClick={()=>setManageMatching(true)}>Manage matching preferences</button>:null}
+      <div className={`${styles.actions} ${styles.ownerVisibilityActions}`}>
+        {published&&!lockedPause?<button type="button" disabled={busy||dirty||(paused&&!me.canDiscover)} onClick={()=>void visibility(!paused)}>
+          {paused?"Resume visibility":"Pause discovery"}
+        </button>:null}
+        {published&&canManage?<button type="button" className={styles.primary} disabled={busy||dirty} onClick={()=>setEditing(viewing)}>{viewing?"Edit profile":"View published profile"}</button>:null}
+        {!viewing&&hasPhotoEditor?<button type="button" onClick={()=>{const target=document.getElementById("discovery-photos-heading");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start"});}}>Manage photos</button>:null}
+        {me.matching&&(me.canDiscover||me.matching.complete)||me.hasSavedMatchingSettings?<button type="button" disabled={busy||dirty} onClick={()=>setManageMatching(true)}>Manage matching preferences</button>:null}
+      </div>
     </div>
-    {published&&own.value.paused&&me.discoveryLockedIn?<p className={styles.visibilityHint}>You can’t resume visibility while you’re locked in.</p>:null}
-    {viewing&&published?<section className={styles.personDetail} aria-label="Published Discovery profile">
-      <p className={styles.eyebrow}>{own.value.paused?"Hidden from Discovery. Existing connections can still see your published profile":me.matching&&!me.matching.complete?"Published · Complete matching setup to appear in Discover":needsLocation?"Published · Confirm your location in Discover to appear nearby":"What others see in Discover"}</p>
-      <DiscoveryProfileCard key={own.value.publicationVersion} photoFirst profile={published} area={worldwide?"Nearby":me.areas.find(area=>area.id===previewArea)?.label} photoIds={showPhotos?published.photoIds:undefined}/>
+    {viewing&&published?<section className={`${styles.personDetail} ${styles.ownerPreviewPanel}`} aria-label="Published Discovery profile">
+      <p className={styles.eyebrow}>Published preview</p>
+      <DiscoveryProfileCard key={own.value.publicationVersion} ownerPreview profile={published} area={worldwide?"Nearby":me.areas.find(area=>area.id===previewArea)?.label} photoIds={showPhotos?published.photoIds:undefined}/>
     </section>:<>
     {canManage?<DiscoveryProfileEditor key={`${own.value.revision}:${own.value.publicationVersion}:${worldwide}`} initial={own.value} areas={me.areas} onDirty={setDirty} onSave={save} onPublish={publish} externallyBusy={busy} localDiscovery={me.location?.required} worldwideDiscovery={worldwide}/>:<section className={styles.card}><p>New discovery is unavailable for this account. You can still pause an existing publication. Existing connections may see its published information.</p></section>}
     <DiscoveryPhotoEditor profile={own.value} install={own.install}/>

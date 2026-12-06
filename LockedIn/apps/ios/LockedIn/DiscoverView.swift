@@ -1,8 +1,10 @@
 import LockedInKit
+import PhotosUI
 import SwiftUI
+import UIKit
 
 enum DiscoveryRoute: Hashable {
-    case profile, visibility, candidate(UUID)
+    case profile, visibility, photos, candidate(UUID)
     case preferences(DiscoveryPreferencePage, DiscoveryProfileAccess.Location? = nil)
 }
 
@@ -69,6 +71,10 @@ struct DiscoverView: View {
                             if path.last == route { path.removeLast() }
                         }
                     }
+                case .photos:
+                    if active, path.last == route, let client = store.preferencesClient {
+                        DiscoveryPhotosView(client: client, onFailure: store.handlePreferencesFailure)
+                    }
                 }
             }
         }
@@ -76,6 +82,7 @@ struct DiscoverView: View {
             guard !active else { return }
             store.hidePrivateContent()
             if case .candidate = path.last { path.removeLast() }
+            if path.last == .photos { path.removeLast() }
             if case .preferences(let page, _) = path.last, page != .location || !keepsLocationRequest { path.removeLast() }
         }
         .onChange(of: keepsLocationRequest) { _, keep in
@@ -189,11 +196,16 @@ private struct DiscoveryProfileView: View {
             } else {
                 Text("Check what eligible people will see before you publish. Your matching preferences stay private.")
                     .foregroundStyle(LockedInTheme.muted)
+                if !sample && (access.canManagePhotos || profile.requiresWebPhotoReview) {
+                    NavigationLink(value: DiscoveryRoute.photos) {
+                        Label("Manage profile photos", systemImage: "photo.on.rectangle")
+                    }.frame(minHeight: 44)
+                }
                 if let draft = profile.draft {
                     DiscoveryProfilePreview(title: "What others will see", fields: draft, access: access)
                 }
-                if profile.requiresWebPhotoReview {
-                    Text("Review your photo changes on the web before publishing.").foregroundStyle(LockedInTheme.muted)
+                if store.needsPhotoReview {
+                    Text("Check your photo status. Only approved photos can be published.").foregroundStyle(LockedInTheme.muted)
                 } else if access.lockedIn {
                     Text("Your draft stays private while you’re locked in.").foregroundStyle(LockedInTheme.muted)
                 } else if profile.draft?.prepared(in: access) == nil {
@@ -201,9 +213,6 @@ private struct DiscoveryProfileView: View {
                 } else {
                     Button("Review and publish") { store.begin(.publish) }
                         .buttonStyle(LockedInPrimary()).disabled(!store.canBegin(.publish))
-                }
-                if !sample && (access.canManagePhotos || profile.requiresWebPhotoReview) {
-                    DiscoveryWebLink("Manage profile photos on the web", path: "/discover/profile#discovery-photos-heading")
                 }
                 Button("Edit private draft") { openSetupDraft(access, profile: profile) }
                     .frame(minHeight: 44).disabled(store.isBusy)
@@ -280,8 +289,8 @@ private struct DiscoveryProfileView: View {
                 .font(.headline).frame(minHeight: 44)
                 .disabled(store.isBusy)
                 if profile.hasUnpublishedChanges {
-                    if profile.requiresWebPhotoReview {
-                        Text("This draft has photo changes. Review them on the web before publishing.")
+                    if store.needsPhotoReview {
+                        Text("Check your photo status. Only approved photos can be published.")
                             .font(.footnote).foregroundStyle(LockedInTheme.muted)
                     } else if access.lockedIn && !profile.paused {
                         Text("You can save a private draft now and publish it when you’re no longer locked in.")
@@ -300,7 +309,7 @@ private struct DiscoveryProfileView: View {
         if !sample {
             if access.canManagePhotos || profile.published?.photoIds?.isEmpty == false ||
                 profile.draft?.photoIds?.isEmpty == false || store.issue == .discoveryPhotosNeedReview {
-                DiscoveryWebLink("Manage profile photos on the web", path: "/discover/profile#discovery-photos-heading")
+                NavigationLink("Manage profile photos", value: DiscoveryRoute.photos).frame(minHeight: 44)
             }
             if access.canManageMatching {
                 NavigationLink("Matching preferences", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44)
@@ -308,6 +317,221 @@ private struct DiscoveryProfileView: View {
             if access.needsLocation {
                 NavigationLink("Confirm your location", value: DiscoveryRoute.preferences(.location, access.location)).frame(minHeight: 44)
             }
+        }
+    }
+}
+
+private struct DiscoveryPhotosView: View {
+    let client: DiscoveryPreferencesClient
+    let onFailure: (any Error) async -> Void
+    @State private var gallery: DiscoveryOwnPhotos?
+    @State private var profile: OwnDiscoveryProfile?
+    @State private var access: DiscoveryProfileAccess?
+    @State private var picked: PhotosPickerItem?
+    @State private var prepared: PreparedMemoryPhoto?
+    @State private var replacement: UUID?
+    @State private var requestID = UUID()
+    @State private var deleteID: UUID?
+    @State private var action: Task<Void, Never>?
+    @State private var issue: String?
+    @State private var notice: String?
+    @State private var mediaVersion = UUID()
+
+    private var canUpload: Bool { access?.canManagePhotos == true && profile?.suspended == false && profile?.draft != nil }
+
+    var body: some View {
+        WorkspacePage {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Profile photos").font(.system(.title2, design: .serif))
+                Text("Optional · up to 3. If you don’t publish a photo, people see your avatar.")
+                    .foregroundStyle(LockedInTheme.muted)
+                if let gallery, let profile {
+                    if canUpload {
+                        uploadControls(gallery)
+                    } else if profile.draft == nil {
+                        Text("Save a private profile draft before adding photos.")
+                    } else {
+                        Text("New uploads are unavailable right now.")
+                    }
+                    ForEach(gallery.items) { photo in
+                        row(photo, gallery: gallery, profile: profile)
+                    }
+                    if !gallery.items.isEmpty {
+                        Text("Replacing or removing a photo from your draft doesn’t change what people see until you publish. Delete now removes it immediately.")
+                            .font(.footnote).foregroundStyle(LockedInTheme.muted)
+                    }
+                } else if issue == nil { ProgressView("Loading profile photos…") }
+                if let notice { Text(notice).foregroundStyle(LockedInTheme.muted) }
+                if let issue { Text(issue).foregroundStyle(LockedInTheme.accent) }
+                Button("Refresh photo status") { run { try await load() } }
+                    .frame(minHeight: 44)
+            }
+            .disabled(action != nil)
+            .lockedInCard()
+        }
+        .navigationTitle("Discovery photos").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .task { do { try await load() } catch { await display(error) } }
+        .task(id: picked) {
+            prepared = nil
+            guard let picked else { return }
+            do {
+                guard let bytes = try await picked.loadTransferable(type: Data.self) else { throw LockedInError.invalidMemoryPhoto }
+                let photo = try await Task.detached(priority: .userInitiated) { try PreparedMemoryPhoto(data: bytes) }.value
+                try Task.checkCancellation()
+                prepared = photo
+                requestID = UUID()
+                issue = nil
+            } catch {
+                if !Task.isCancelled { issue = "Choose a still photo at least 80 pixels wide and tall." }
+            }
+        }
+        .onDisappear { action?.cancel(); picked = nil; prepared = nil }
+        .confirmationDialog("Delete this photo now?", isPresented: Binding(
+            get: { deleteID != nil }, set: { if !$0 { deleteID = nil } }
+        ), titleVisibility: .visible, presenting: deleteID) { id in
+            Button("Delete photo", role: .destructive) {
+                guard let revision = profile?.revision else { return }
+                let request = UUID()
+                run {
+                    _ = try await client.deletePhoto(id, revision: revision, requestID: request)
+                    try await load()
+                    notice = "Photo deleted."
+                }
+            }
+        } message: { _ in
+            Text("This removes the photo from your draft and Discover immediately. Restricted evidence may be retained if it was reported.")
+        }
+    }
+
+    private func uploadControls(_ gallery: DiscoveryOwnPhotos) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Cloudinary screens uploaded photos before they can be published.")
+                .font(.footnote).foregroundStyle(LockedInTheme.muted)
+            if !gallery.draftIds.isEmpty {
+                Picker("Photo slot", selection: $replacement) {
+                    Text("Add a new photo").tag(nil as UUID?)
+                    ForEach(Array(gallery.draftIds.enumerated()), id: \.element) { index, id in
+                        Text("Replace photo \(index + 1)").tag(Optional(id))
+                    }
+                }
+                .onChange(of: replacement) { picked = nil; prepared = nil }
+            }
+            PhotosPicker(selection: $picked, matching: .images) {
+                Label(replacement == nil ? "Choose photo" : "Choose replacement", systemImage: "photo.badge.plus")
+                    .frame(minHeight: 44)
+            }
+            .disabled(gallery.draftIds.count >= 3 && replacement == nil)
+            if let prepared, let image = UIImage(data: prepared.jpeg) {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
+                    .accessibilityLabel("Selected photo, not uploaded")
+                Button(replacement == nil ? "Upload photo" : "Upload replacement") {
+                    guard let revision = profile?.revision else { return }
+                    let replacing = replacement
+                    let request = requestID
+                    run {
+                        _ = try await client.uploadPhoto(prepared, requestID: request, revision: revision, replacing: replacing)
+                        try Task.checkCancellation()
+                        picked = nil; self.prepared = nil; replacement = nil
+                        try await load()
+                        notice = "Photo saved privately. Check its review status before publishing."
+                    }
+                }.buttonStyle(LockedInPrimary())
+                Button("Clear selection") { picked = nil; self.prepared = nil }
+            }
+        }
+    }
+
+    private func row(_ photo: DiscoveryOwnPhotos.Photo, gallery: DiscoveryOwnPhotos, profile: OwnDiscoveryProfile) -> some View {
+        let index = gallery.draftIds.firstIndex(of: photo.id)
+        let published = gallery.publishedIds.contains(photo.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(index.map { $0 == 0 ? "Main photo" : "Photo \($0 + 1)" } ?? (published ? "Only in your published profile" : "Saved photo")).font(.headline)
+            if photo.src != nil && photo.state != "REJECTED" {
+                DiscoveryOwnPhotoThumbnail(client: client, id: photo.id).id(mediaVersion)
+            }
+            Text(published && photo.state == "APPROVED" ? (profile.paused ? "Published · Discovery paused" : "Published on your profile") : photo.reason)
+                .foregroundStyle(LockedInTheme.muted)
+            if let index, access?.canEdit == true {
+                if canUpload {
+                    HStack {
+                        Button("Move earlier") { move(index, to: index - 1, gallery: gallery, profile: profile) }.disabled(index == 0)
+                        Button("Move later") { move(index, to: index + 1, gallery: gallery, profile: profile) }.disabled(index == gallery.draftIds.count - 1)
+                    }.frame(minHeight: 44)
+                }
+                Button("Remove from draft") { order(gallery.draftIds.filter { $0 != photo.id }, profile: profile) }.frame(minHeight: 44)
+            }
+            if photo.canAppeal || (canUpload && photo.state == "CHECK_FAILED") {
+                Button(photo.canAppeal ? "Appeal" : "Retry check") {
+                    run {
+                        try await client.requestPhotoReview(photo, appeal: photo.canAppeal, requestID: UUID())
+                        try await load()
+                    }
+                }.frame(minHeight: 44)
+            }
+            Button("Delete now", role: .destructive) { deleteID = photo.id }.frame(minHeight: 44)
+        }
+    }
+
+    private func move(_ index: Int, to next: Int, gallery: DiscoveryOwnPhotos, profile: OwnDiscoveryProfile) {
+        var ids = gallery.draftIds
+        guard ids.indices.contains(next) else { return }
+        ids.swapAt(index, next)
+        order(ids, profile: profile)
+    }
+
+    private func order(_ ids: [UUID], profile: OwnDiscoveryProfile) {
+        run {
+            _ = try await client.orderPhotos(ids, in: profile)
+            try await load()
+            notice = "Private photo changes saved. Publish to update Discover."
+        }
+    }
+
+    private func load() async throws {
+        async let photos = client.photos()
+        async let snapshot = client.profile()
+        async let permissions = client.access()
+        let (next, nextProfile, nextAccess) = try await (photos, snapshot, permissions)
+        try Task.checkCancellation()
+        guard next.draftIds.map({ $0.uuidString.lowercased() }) == (nextProfile.draft?.photoIds ?? []).map({ $0.lowercased() }),
+              next.publishedIds.map({ $0.uuidString.lowercased() }) == (nextProfile.published?.photoIds ?? []).map({ $0.lowercased() }) else {
+            throw LockedInError.discoveryProfileChanged
+        }
+        gallery = next; profile = nextProfile; access = nextAccess
+        mediaVersion = UUID()
+    }
+
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        guard action == nil else { return }
+        issue = nil; notice = nil
+        action = Task {
+            defer { action = nil }
+            do { try await work() } catch { await display(error) }
+        }
+    }
+
+    private func display(_ error: any Error) async {
+        guard !Task.isCancelled else { return }
+        issue = (error as? LockedInError)?.copy ?? "Couldn’t update your photos. Refresh photo status and try again."
+        await onFailure(error)
+    }
+}
+
+private struct DiscoveryOwnPhotoThumbnail: View {
+    let client: DiscoveryPreferencesClient
+    let id: UUID
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220).accessibilityLabel("Your Discovery photo")
+            }
+        }
+        .task(id: id) {
+            if let bytes = try? await client.photoBytes(id), !Task.isCancelled { image = UIImage(data: bytes) }
         }
     }
 }
@@ -560,7 +784,7 @@ struct DiscoveryProfilePreview: View {
                 }
             }
             if let count = fields.photoIds?.count, count > 0 {
-                Text("\(count) \(count == 1 ? "photo" : "photos") · Managed on the web")
+                Text("\(count) \(count == 1 ? "photo" : "photos")")
                     .font(.footnote).foregroundStyle(LockedInTheme.muted)
             }
         }

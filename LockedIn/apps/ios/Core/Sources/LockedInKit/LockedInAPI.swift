@@ -256,6 +256,8 @@ public struct LockedInAPI: WorkspaceService, DirectInviteService, TogetherPlanSe
             if status == 409 {
                 switch problem?.error {
                 case "Your draft changed. Reload before publishing or saving.": throw LockedInError.discoveryProfileChanged
+                case "Your photo or draft changed. Reload before trying again.",
+                     "This photo changed or is not eligible for this decision.": throw LockedInError.discoveryProfileChanged
                 case "Remove any photos that are not approved before publishing.",
                      "New photo publication is paused. Remove the photos from your draft to publish without them.":
                     throw LockedInError.discoveryPhotosNeedReview

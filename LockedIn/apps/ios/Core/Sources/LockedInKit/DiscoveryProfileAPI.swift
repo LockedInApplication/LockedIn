@@ -33,9 +33,9 @@ extension LockedInAPI: DiscoveryProfileService {
     }
 
     func discoveryResponse<T: Decodable>(_ path: String, ownerID: String, method: String = "GET", body: Data? = nil,
-                                         purpose: RequestPurpose = .discoveryProfile) async throws -> T {
+                                         purpose: RequestPurpose = .discoveryProfile, contentType: String = "application/json") async throws -> T {
         let data = try await request(path, method: method, body: body, ownerID: method == "GET" ? nil : ownerID,
-                                     ownerHeader: "X-Discovery-Owner", purpose: purpose)
+                                     ownerHeader: "X-Discovery-Owner", purpose: purpose, contentType: contentType)
         let envelope = try decode(DiscoveryOwnerReply<T>.self, data: data)
         guard envelope.ownerId == ownerID else { throw LockedInError.accountChanged }
         return envelope.value

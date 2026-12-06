@@ -173,7 +173,9 @@ export function QuietTogetherHome({ overview, memories, letter, onNavigate, conf
         partner={relationship.partner} locked={lockedTogether} lockedAt={relationship.mutuallyLockedInAt} now={now} />
       <ManageTogetherLink onNavigate={onNavigate} />
     </header>
-    {lockedTogether ? <TogetherLetter {...letter} partnerName={relationship.partner.name} gallery={memories.gallery} now={now} onNavigate={onNavigate} /> : null}
+    {lockedTogether ? <TogetherLetter {...letter} partnerName={relationship.partner.name} gallery={memories.gallery} now={now} onNavigate={onNavigate}
+      firstNote={{ key: `lockedin:first-note:${overview.user.id}:${relationship.id}`,
+        recent: !!relationship.mutuallyLockedInAt && Math.abs(now - Date.parse(relationship.mutuallyLockedInAt)) < 86_400_000 }} /> : null}
     {chatId ? <TogetherChatActions conversationId={chatId} partnerName={relationship.partner.name} confirmLeave={confirmLeave} /> : null}
     {nextUp?.kind === "check-in" ? <NextUpLink label="Your turn" href={nextUp.href} title={nextUp.title} detail={nextUp.detail} onOpen={onNavigate} />
       : nextUp?.kind === "plan" ? <TogetherPlan plan={nextUp.plan} onOpen={onNavigate} /> : null}

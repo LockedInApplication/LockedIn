@@ -16,22 +16,32 @@ export type LetterControls = {
   onDirty: (value: boolean) => void;
 };
 
-export default function TogetherLetter({ partnerName, gallery, now, notes, busy, onBusy, onDirty, onNavigate }: LetterControls & {
+export default function TogetherLetter({ partnerName, gallery, now, notes, busy, onBusy, onDirty, onNavigate, firstNote }: LetterControls & {
   partnerName: string;
   gallery: Memories | null;
   now: number;
   onNavigate: (href: string) => void;
+  firstNote?: { key: string; recent: boolean };
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [readKey, setReadKey] = useState<string | null>(null);
   const pending = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
 
   const open = draft !== null;
+  const skipKey = firstNote?.key;
+  useEffect(() => {
+    if (!skipKey) return;
+    try { if (localStorage.getItem(skipKey) === "1") setDismissed(skipKey); }
+    catch { /* Storage may be unavailable. */ }
+    setReadKey(skipKey);
+  }, [skipKey]);
   useEffect(() => {
     if (open) input.current?.focus();
     else if (returnFocus.current) {
@@ -44,6 +54,7 @@ export default function TogetherLetter({ partnerName, gallery, now, notes, busy,
   const partner = notes.data?.partner;
   const memory = notes.data && !partner && !yours && gallery ? latestPartnerMemoryNote(gallery) : null;
   const note = partner ?? yours ?? memory;
+  const welcome = !!skipKey && readKey === skipKey && dismissed !== skipKey && !!notes.data && !partner && !yours && !open;
   const memoryHref = memory ? memoryNoteHref(memory.target) : null;
   const shownOwn = !partner && !!yours;
   const label = shownOwn ? `Your note to ${partnerName}` : note ? `A note from ${partnerName}` : "Notes in Together";
@@ -77,7 +88,10 @@ export default function TogetherLetter({ partnerName, gallery, now, notes, busy,
   }
 
   return <section className={styles.letterCard} data-empty={!note || undefined} aria-label={label}>
-    {note ? <>
+    {welcome ? <>
+      <h2>{firstNote?.recent ? "You’re both locked in" : "Start with a little note"}</h2>
+      <p>Leave {partnerName} something to find the next time they open LockedIn.</p>
+    </> : note ? <>
       <span className={styles.letterSeal} aria-hidden="true"><BrandRings monochrome /></span>
       <p className={styles.letterLabel}>{label}{age ? <> · <time dateTime={note.updatedAt ?? undefined}>{age}</time></> : null}</p>
       <blockquote className={styles.letterQuote} data-full={!memory || undefined}>“{note.text}”</blockquote>
@@ -103,11 +117,15 @@ export default function TogetherLetter({ partnerName, gallery, now, notes, busy,
         <button type="button" className={styles.letterLink} disabled={busy} onClick={closeComposer}>Cancel</button>
       </div>
     </form> : notes.data ? <div className={styles.letterActions}>
-      <button ref={trigger} type="button" className={styles.letterLink} disabled={busy} onClick={() => {
+      <button ref={trigger} type="button" className={welcome ? styles.shareLetter : styles.letterLink} disabled={busy} onClick={() => {
         setNotice("");
         setDraft(shownOwn && yours ? yours.text : "");
-      }}>{action}<span aria-hidden="true">›</span></button>
-      {memoryHref ? <Link className={styles.letterLink} href={memoryHref}
+      }}>{welcome ? "Leave your first note" : action}<span aria-hidden="true">›</span></button>
+      {welcome ? <button type="button" className={styles.letterLink} onClick={() => {
+        setDismissed(skipKey);
+        try { localStorage.setItem(skipKey, "1"); } catch { /* Keep this session dismissed. */ }
+      }}>Explore Together</button> : null}
+      {!welcome && memoryHref ? <Link className={styles.letterLink} href={memoryHref}
         onNavigate={event => { event.preventDefault(); onNavigate(memoryHref); }}>Open in Memories</Link> : null}
     </div> : notes.error ? <button type="button" className={styles.letterLink} onClick={notes.retry}>Try again</button> : null}
   </section>;

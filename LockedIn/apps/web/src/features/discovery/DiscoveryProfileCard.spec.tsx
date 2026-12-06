@@ -24,6 +24,16 @@ it("falls back to the avatar without published photos", () => {
   expect(html).not.toContain("/api/discovery/photos/");
 });
 
+it("leads with the first published photo in Discover without exposing draft media", () => {
+  const html = renderToStaticMarkup(<DiscoveryProfileCard photoFirst profile={profile} photoIds={publishedPhotos}/>);
+  const name = html.indexOf("<h2>Sam</h2>");
+  const first = html.indexOf(`src="/api/discovery/photos/${publishedPhotos[0]}/media"`);
+  expect(first).toBeGreaterThanOrEqual(0);
+  expect(name).toBeGreaterThan(first);
+  expect(html.indexOf(`src="/api/discovery/photos/${publishedPhotos[1]}/media"`)).toBeGreaterThan(name);
+  expect(html).not.toContain(draftPhoto);
+});
+
 it("shows the profile answer and offers a reply only on a peer card", () => {
   const answered = { ...profile, promptAnswer: "Make the time." };
   expect(renderToStaticMarkup(<DiscoveryProfileCard profile={answered}/>)).toContain("Make the time.");

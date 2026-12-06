@@ -39,18 +39,74 @@
 .muted {color:var(--member-muted, var(--stone-500));font-size:.9rem;}
 .card {border-block-start:1px solid var(--member-divider, var(--brand-rule));padding-block:clamp(18px,3vw,24px);margin:18px 0;overflow-wrap:anywhere;}
 .card > p + :is(button,.actions) {margin-top:.875rem;}
+.discoverHeading {
+  margin-block: clamp(.25rem, 2.8vw, 1.75rem) clamp(1.1rem, 3vw, 1.8rem);
+  h1 { margin: .2rem 0 .35rem; }
+  > p:not(.eyebrow) { color: var(--member-muted); }
+}
+.discoveryPanel, .peopleList, .personDetail {
+  min-inline-size: 0;
+  padding: clamp(.9rem, 2.6vw, 1.5rem);
+  border: 1px solid var(--member-divider);
+  border-radius: 20px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.discoveryPanel { margin-block: 0 1rem; }
+.discoveryPanel > p + button { margin-block-start: .65rem; }
+.main .discoveryPanel .browseActions { gap: .5rem; }
+.main .discoveryPanel .browseActions > button {
+  padding-inline: .8rem;
+  background: var(--connection-lilac, var(--love-blush));
+  border-radius: 999px;
+  text-decoration: none;
+  &:hover:not(:disabled) { background: var(--member-hover); box-shadow: inset 0 0 0 1px var(--brand-outline); }
+}
+.peopleLayout {
+  display: grid;
+  grid-template-columns: minmax(13rem, .44fr) minmax(0, 1fr);
+  gap: clamp(.75rem, 2.4vw, 1.4rem);
+  align-items: start;
+  margin-block: 1rem;
+}
+.main .peopleList h2 { font: 600 clamp(1.25rem, 2.5vw, 1.65rem)/1.15 var(--font-serif); }
+.personDetail > .eyebrow { margin-block: 0 1rem; text-align: center; }
+.peopleList .list { display: grid; gap: .4rem; border: 0; }
+.peopleList .list li { min-width: 0; border: 0; }
+.peopleList .list .candidateRow {
+  border: 1px solid var(--member-divider);
+  border-radius: 12px;
+  .profile strong { font-weight: 750; }
+  .candidateBio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .8rem; }
+}
+.peopleList .list .candidateRow[aria-pressed="true"] {
+  background: var(--connection-lilac, var(--love-blush));
+  border-color: var(--action);
+  box-shadow: none;
+}
+.main .pausedDiscovery h2 { font: 600 clamp(1.65rem, 4vw, 2.65rem)/1.12 var(--font-serif); letter-spacing: -.035em; }
+.pausedDiscovery .stateLabel {
+  display: inline-flex;
+  padding: .3rem .8rem;
+  margin-block-end: .8rem;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--action);
+  font-size: .8rem;
+  font-weight: 750;
+}
 .pausedDiscovery {
   max-inline-size: 42rem;
-  margin: clamp(12px, 5vw, 56px) auto 0;
+  margin: 0;
   padding: clamp(1.15rem, 3.5vw, 2.2rem);
   border: 1px solid var(--love-rule);
   border-radius: clamp(1.1rem, 2.5vw, 1.75rem);
-  background: var(--love-letter);
+  background: var(--connection-lilac, var(--love-letter));
   h1 { margin-block-start: 0; }
   p { color: var(--love-muted); }
   .pausedActions { margin-block-start: 1.15rem; }
 }
-.main .pausedActions > button { border-radius: 999px; white-space: nowrap; }
+.main .pausedActions > button { border-radius: 999px; }
 .main .pausedActions > button:not(.primary) { border-color: var(--love-rule); }
 .compact {padding:18px;}
 .grid {display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;}
@@ -134,6 +190,10 @@
 .explore {background:transparent;white-space:nowrap;font-size:.9rem;}
 @media(max-width:700px){.main{padding:18px 16px 44px;}.grid{grid-template-columns:1fr;gap:0;}.nav{gap:6px;margin-bottom:18px;padding-bottom:14px;}.nav button{font-size:.85rem;padding:8px 10px;}.radar{gap:8px;padding:12px;}}
 @media(max-width:700px){
+  .peopleLayout { grid-template-columns: minmax(0, 1fr); }
+  .peopleList .list { grid-auto-flow: column; grid-auto-columns: minmax(9rem, 58%); overflow-x: auto; padding: .25rem .2rem .5rem; }
+  .peopleList .list .candidateRow { block-size: 100%; }
+  .peopleList .list .candidateRow .candidateBio { display: none; }
   .locationActions {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;}
   .matchGenderOptions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
   .matchActions {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;}

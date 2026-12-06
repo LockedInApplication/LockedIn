@@ -9,7 +9,7 @@ export default function DiscoveryCandidateList({candidates,selectedId,onSelect}:
       <button type="button" className={styles.candidateRow} aria-pressed={profile.id===selectedId} onClick={()=>onSelect(profile.id)}>
         <span className={styles.profile}>
           {profile.photos?.[0]?<DiscoveryPhotoImage key={profile.photos[0].id} id={profile.photos[0].id} className={photoStyles.thumbnail} alt="" fallback={<ProfileAvatar name={profile.publicName} preset={profile.avatarPreset}/>}/>:<ProfileAvatar name={profile.publicName} preset={profile.avatarPreset}/>}
-          <span><strong>{profile.publicName}</strong>{profile.bio.slice(0,100)}</span>
+          <span><strong>{profile.publicName}</strong><span className={styles.candidateBio}>{profile.bio.slice(0,100)}</span></span>
         </span>
       </button>
     </li>)}

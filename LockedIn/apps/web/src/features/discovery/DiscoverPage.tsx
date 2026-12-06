@@ -91,15 +91,18 @@ function DiscoveryBrowse(){
       if(!request.signal.aborted)setBusy(false);
     }
   };
-  if(!me.canDiscover)return <section className={me.discoveryLockedIn ? styles.pausedDiscovery : styles.card}>
-    <h1>{me.discoveryLockedIn?"Discovery is paused while you’re locked in.":"Discovery is not available."}</h1>
+  if(!me.canDiscover)return <><header className={styles.discoverHeading}>
+    <h1>Discover</h1><p>Meet someone at your pace.</p>
+  </header><section className={me.discoveryLockedIn ? styles.pausedDiscovery : styles.discoveryPanel} aria-labelledby="discovery-unavailable">
+    {me.discoveryLockedIn ? <p className={styles.stateLabel}>Locked in together</p> : null}
+    <h2 id="discovery-unavailable">{me.discoveryLockedIn?"Discovery is paused while you’re locked in.":"Discovery is not available."}</h2>
     {emailVerified===false&&!me.discoveryLockedIn?<><p>Verify your email to use Discovery. Availability also depends on account eligibility.</p><button className={styles.primary} onClick={()=>void leave("/verify-email?pending=1")}>Verify email</button></>:null}
     <p>{partner.value ? `You’re off the market and on with ${partner.value}. Your existing chats are still in Inbox.` : "You can still access your existing conversations in Inbox."}</p>
     <div className={`${styles.actions} ${styles.pausedActions}`}>
       {me.discoveryLockedIn?<button className={styles.primary} onClick={()=>void leave("/journey")}>Open Together</button>:null}
       <button onClick={()=>void leave("/connections")}>Go to Inbox</button>
     </div>
-  </section>;
+  </section></>;
   if(own.error)return <section role="alert"><p>{own.error}</p><button onClick={own.retry}>Try again</button></section>;
   if(!own.value)return <p role="status">Loading your profile…</p>;
   if(!own.value.published&&!own.value.paused&&!own.value.suspended&&(me.canManageProfile??me.canDiscover))return <section className={styles.card}>
@@ -165,7 +168,11 @@ function DiscoveryBrowse(){
   if(!canBrowse)return <section className={styles.card}><p className={styles.eyebrow}>Optional discovery</p><h1>{own.value.paused?"Your visibility is paused.":"Meet someone to build with."}</h1><p>Choose exactly what to publish before exploring. Your shared space stays separate.</p><button className={styles.primary} onClick={()=>void leave("/discover/profile")}>{own.value.paused?"Manage visibility":"Set up my profile"}</button></section>;
   if(!worldwide&&own.value.published?.areaId===worldwideDiscoveryArea) return <section className={styles.card}><h1>Choose a city to use Discovery</h1><p>Update and publish your profile with a supported city before you browse again.</p><div className={styles.actions}><button className={styles.primary} onClick={()=>void leave("/discover/profile")}>Edit my profile</button><button onClick={()=>void leave("/connections")}>Go to Inbox</button></div></section>;
   const canSetDistance=!location&&distance.value&&(distance.value.configured||preference);
-  return <><p className={styles.eyebrow}>Discovery · {location?"Browse locally":preference?"Browse by distance":"Browse by city"}</p><h1>{worldwide?"People nearby":"Find someone to build with."}</h1>
+  return <><header className={styles.discoverHeading}>
+    <p className={styles.eyebrow}>{location?"Browse locally":preference?"Browse by distance":"Browse by city"}</p>
+    <h1>Discover</h1><p>Meet someone at your pace.</p>
+  </header>
+    <section className={styles.discoveryPanel} aria-label="Discovery controls">
     <div className={`${styles.actions} ${styles.browseActions}`}>{!location&&distance.value&&!preference?<label className={styles.areaPicker}>Explore an area<select ref={cityPicker} aria-label="Explore an area" className={styles.field} value={searchArea} onChange={event=>{setArea(event.target.value);restart();}}>{me.areas.map(area=><option key={area.id} value={area.id}>{area.label}</option>)}</select></label>:null}
       {location?<DiscoveryLocationCheck userId={userId} confirmed currentExpiresAt={worldwide?location.expiresAt:undefined} onChecked={onChecked}/>:null}
       {canSetDistance?<button type="button" aria-expanded={showDistance} onClick={()=>setShowDistance(value=>!value)}>Distance preferences</button>:null}
@@ -179,10 +186,24 @@ function DiscoveryBrowse(){
       ? `Searching within ${preference.maxDistanceMiles} mi of your saved location${preference.areaLabel?` near ${preference.areaLabel}`:""}. Your profile still shows only ${homeCity??"your published city"}.`
       : `Browse one city at a time. ${searchArea!==own.value.published?.areaId&&homeCity?`Your profile stays listed in ${homeCity}.`:"Your city is chosen by you, not detected by GPS."}`}</p>:null}
     <details className={styles.recommendationInfo}><summary>How recommendations work</summary><p>{worldwide?"We show eligible people within roughly 50 km of your checked area. We don’t show precise locations or sort by distance.":location?"We show eligible people with a recent location check in the same metro area.":preference?"We show eligible people within both people’s distance ranges. Results aren’t ordered by nearest distance or a compatibility score.":"We show eligible people in the city you pick. Shared interests, relationship goals and recent use of Discovery can influence the order in smaller pools."} We don’t show when someone was last active.</p></details>
+    </section>
     {candidates.error?<div role="alert" className={`${styles.notice} ${styles.error}`}><p>{candidates.error}</p><button onClick={refreshSearch}>{before?"Back to first results":"Try again"}</button></div>:null}
     {!candidates.value&&!candidates.error&&!distance.error?<p role="status">Loading opted-in people…</p>:null}
-    {chosen?<CandidateDetail key={`${searchVersion}:${searchScope}:${chosen.id}`} profileId={chosen.id}/>:null}
-    {candidates.value?<>{candidates.value.items.length?<DiscoveryCandidateList candidates={candidates.value.items} selectedId={chosen?.id??null} onSelect={setSelected}/>:<section className={styles.card}><h2>{candidates.value.nextCursor?"No profiles to show on this page":before?"No more people on this page":preference?"No profiles fit your distance preferences right now.":selectedCity?`No profiles to show in ${selectedCity} yet`:"No profiles to show here yet"}</h2><p>{candidates.value.nextCursor?"Choose More people to continue searching within your preferences.":"We don’t expand your search automatically."}</p>{candidates.value.nextCursor||location?null:preference?<button onClick={()=>setShowDistance(true)}>Change distance</button>:me.areas.length>1?<button onClick={()=>cityPicker.current?.focus()}>Explore another area</button>:null}</section>}<div className={styles.actions}>{cursors.length>1?<button onClick={()=>{setPaging({scope:searchScope,cursors:cursors.slice(0,-1)});setSelected(null);}}>Previous people</button>:null}{candidates.value.nextCursor?<button onClick={()=>{setPaging({scope:searchScope,cursors:[...cursors,candidates.value!.nextCursor]});setSelected(null);}}>More people</button>:null}</div></>:null}
+    {candidates.value ? <>
+      {chosen ? <div className={styles.peopleLayout}>
+        <section className={styles.peopleList} aria-labelledby="discovery-people">
+          <h2 id="discovery-people">{location ? "People nearby" : "People to discover"}</h2>
+          <DiscoveryCandidateList candidates={candidates.value.items} selectedId={chosen.id} onSelect={setSelected}/>
+        </section>
+        <CandidateDetail key={`${searchVersion}:${searchScope}:${chosen.id}`} profileId={chosen.id}/>
+      </div> : <section className={styles.discoveryPanel}>
+        {location ? <p className={styles.eyebrow}>People nearby</p> : null}
+        <h2>{candidates.value.nextCursor?"No profiles to show on this page":before?"No more people on this page":preference?"No profiles fit your distance preferences right now.":selectedCity?`No profiles to show in ${selectedCity} yet`:"No profiles to show here yet"}</h2>
+        <p>{candidates.value.nextCursor?"Choose More people to continue searching within your preferences.":"We don’t expand your search automatically."}</p>
+        {candidates.value.nextCursor||location?null:preference?<button onClick={()=>setShowDistance(true)}>Change distance</button>:me.areas.length>1?<button onClick={()=>cityPicker.current?.focus()}>Explore another area</button>:null}
+      </section>}
+      <div className={styles.actions}>{cursors.length>1?<button onClick={()=>{setPaging({scope:searchScope,cursors:cursors.slice(0,-1)});setSelected(null);}}>Previous people</button>:null}{candidates.value.nextCursor?<button onClick={()=>{setPaging({scope:searchScope,cursors:[...cursors,candidates.value!.nextCursor]});setSelected(null);}}>More people</button>:null}</div>
+    </> : null}
   </>;
 }
 function CandidateDetail({profileId}:{profileId:string}){
@@ -196,8 +217,8 @@ function CandidateDetail({profileId}:{profileId:string}){
   const why=reasons?[reasons.sameArea?(person.areaId===worldwideDiscoveryArea?"Nearby":"Same Discovery city"):null,reasons.sameIntention?"Same relationship goal":"Compatible relationship goals",reasons.sharedInterests.length?`Shared interests: ${reasons.sharedInterests.join(", ")}`:null].filter(Boolean):[];
   const profileSource={sourceType:"PROFILE" as const,sourceId:person.id};
   const reports=[profileSource,...(person.photos??[]).map((photo,index)=>({sourceType:"PHOTO" as const,sourceId:photo.id,label:`Discovery photo ${index+1}`}))];
-  return <section className={styles.card} aria-label="Selected person">
-    <DiscoveryProfileCard profile={person} area={person.areaId===worldwideDiscoveryArea?"Nearby":me.areas.find(area=>area.id===person.areaId)?.label} photoIds={person.photos?.map(photo=>photo.id)} onReply={target=>void leave(`/connections?${new URLSearchParams({profile:person.id,...("photo" in target?{photo:target.photo}:{reply:target.prompt})})}`)}>
+  return <section className={styles.personDetail} aria-label="Selected person">
+    <DiscoveryProfileCard photoFirst profile={person} area={person.areaId===worldwideDiscoveryArea?"Nearby":me.areas.find(area=>area.id===person.areaId)?.label} photoIds={person.photos?.map(photo=>photo.id)} onReply={target=>void leave(`/connections?${new URLSearchParams({profile:person.id,...("photo" in target?{photo:target.photo}:{reply:target.prompt})})}`)}>
       {why.length?<p className={styles.muted}><strong>Why you’re seeing this profile:</strong> {why.join(" · ")}</p>:null}
       <button className={styles.primary} onClick={()=>void leave(`/connections?profile=${encodeURIComponent(person.id)}`)}>Start a conversation</button>
       <DiscoverySafetyActions profileId={person.id} reportSource={profileSource} reportSources={reports} onBlocked={()=>void leave("/connections")}/>

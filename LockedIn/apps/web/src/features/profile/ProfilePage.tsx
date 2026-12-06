@@ -122,9 +122,9 @@ function AccountProfile({ userId, name }: { userId: string; name: string }) {
                 preset={profile.avatarPreset}
               />
               <div>
-                <p className={styles.eyebrow}>Your account</p>
+                <p className={styles.eyebrow}>Private account</p>
                 <h1>Profile &amp; settings</h1>
-                <p>Manage what others see and what you keep to yourself.</p>
+                <p>Manage your account details, notifications, and privacy.</p>
               </div>
             </header>
             <div className={styles.layout}>
@@ -133,12 +133,13 @@ function AccountProfile({ userId, name }: { userId: string; name: string }) {
                 <ul role="list">{sections.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul>
               </nav>
               <div className={styles.settings}>
-                <section className={styles.card} aria-labelledby="profile-shortcuts">
+                <section className={`${styles.card} ${styles.shortcutsCard}`} aria-labelledby="profile-shortcuts">
                   <h2 id="profile-shortcuts" tabIndex={-1}>Personal settings</h2>
+                  <p>Your account and your published Discovery profile are separate.</p>
                   <ul className={styles.settingList} role="list">
                     <ProfileSettingRow title="Private reflection" description="Only you can see what you write." onOpen={() => void leave("/your-space")} />
                     {access?.canManageProfile || access?.canDiscover ? (
-                      <ProfileSettingRow title="My Discovery profile" description="Edit your profile or pause visibility." onOpen={() => void leave("/discover/profile")} />
+                      <ProfileSettingRow title="My Discovery profile" description="Manage your public bio, Discovery photos, and visibility." onOpen={() => void leave("/discover/profile")} />
                     ) : null}
                     <ProfileMatchingSettings userId={userId} onOpen={() => void leave("/discover/matching")} />
                   </ul>

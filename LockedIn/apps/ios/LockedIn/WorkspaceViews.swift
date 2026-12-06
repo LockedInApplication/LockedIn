@@ -313,7 +313,7 @@ private struct WorkspaceTabs: View {
             .tabItem { Label("Discover", systemImage: "safari") }.tag(Tab.discover)
             Group {
                 if let inbox = store.inbox {
-                    InboxView(store: inbox, sample: store.isSample,
+                    InboxView(store: inbox, accountPhotos: store, sample: store.isSample,
                               isActive: tab == .inbox && phase == .active && !covered,
                               safetyTarget: safetyTarget,
                               onInvite: store.canInvite ? { store.beginInvite() } : nil,
@@ -351,6 +351,7 @@ private struct WorkspaceTabs: View {
                          palLinkRequest: palLinkRequest, palLinkOpensDate: palLinkOpensDate, onPalLinkHandled: onPalLinkHandled)
             .tabItem { Label("Together", systemImage: "link") }.tag(Tab.together)
             ProfileView(store: store, account: account,
+                        active: tab == .profile && phase == .active && !covered,
                         onDiscoveryProfile: store.discoveryProfile != nil ? { openDiscovery(.profile) } : nil)
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
@@ -509,21 +510,13 @@ private struct WebFeatureView: View {
 private struct ProfileView: View {
     let store: LockedInStore
     let account: WorkspaceOverview.Member
+    let active: Bool
     let onDiscoveryProfile: (() -> Void)?
 
     var body: some View {
         WorkspacePage {
             Text("Profile").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 14) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 42)).foregroundStyle(LockedInTheme.accent).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(account.name ?? "Your account").font(LockedInTheme.title(25, relativeTo: .title2))
-                    Text(store.isSample ? "Sample account" : account.email)
-                        .font(LockedInTheme.text(14, relativeTo: .subheadline))
-                        .foregroundStyle(LockedInTheme.muted)
-                }
-            }.lockedInCard(surface: LockedInTheme.blush)
+            AccountPhotoEditor(store: store, account: account, active: active)
             if let onDiscoveryProfile {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Discovery profile").font(LockedInTheme.title(23, relativeTo: .title2))

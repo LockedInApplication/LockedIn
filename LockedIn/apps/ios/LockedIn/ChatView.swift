@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ChatView: View {
     @Bindable var store: InboxStore
+    let accountPhotos: LockedInStore
     let thread: InboxThread
     let sample: Bool
     let isActive: Bool
@@ -66,6 +67,18 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                if store.chatError == .spaceUnavailable {
+                    Text("Chat unavailable").font(.headline)
+                } else {
+                    HStack(spacing: 8) {
+                        PartnerAccountPhoto(store: accountPhotos, scope: .chat(thread.id), name: thread.partnerName,
+                            active: isActive && store.canUseChat && store.transcript != nil, size: 30, refreshes: true)
+                        Text(thread.partnerName).font(.headline).lineLimit(1)
+                    }
+                    .accessibilityAddTraits(.isHeader)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await store.refreshChat() } }

@@ -96,6 +96,7 @@ model User {
   emailVerified Boolean  @default(false)
   image         String?
   avatarPreset  String   @default("initials")
+  accountAvatar AccountAvatar?
   activityEmails Boolean @default(true)
   inAppActivity Boolean  @default(true)
   togetherReportingOptedOutAt DateTime?
@@ -234,6 +235,12 @@ model RelationshipInvite {
   @@index([inviteeId])
   @@index([inviteeEmail, status])
   @@index([inviterId, inviteeId, declinedAt])
+}
+
+model AccountAvatar {
+  userId String @id
+  jpeg   Bytes
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model InvitationBlock {

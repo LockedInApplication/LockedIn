@@ -72,10 +72,12 @@ struct OurWeekView: View {
 
     private func heading(_ snapshot: TogetherOurWeek?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("TOGETHER · WEEKLY RECAP")
+            Image(systemName: "heart.text.clipboard").font(.title2)
+                .foregroundStyle(LockedInTheme.accent).accessibilityHidden(true)
+            Text("A LITTLE LOOK BACK")
                 .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(LockedInTheme.accent)
             Text("Our Week Together")
-                .font(.system(.largeTitle, design: .serif))
+                .font(LockedInTheme.title())
                 .accessibilityAddTraits(.isHeader)
             if let snapshot {
                 Text(weekSpan(snapshot)).foregroundStyle(LockedInTheme.muted)
@@ -87,21 +89,22 @@ struct OurWeekView: View {
                     .foregroundStyle(LockedInTheme.muted)
             }
         }
+        .lockedInCard(surface: LockedInTheme.peach)
     }
 
     @ViewBuilder private func highlights(_ snapshot: TogetherOurWeek, accessID: UUID, recap: OurWeekStore) -> some View {
         if snapshot.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Nothing to revisit from last week yet.")
-                    .font(.system(.title3, design: .serif)).accessibilityAddTraits(.isHeader)
-                Text("Finished plans, shared photos, and topics you mark discussed will show up here.")
+                Text("Room for more memories")
+                    .font(LockedInTheme.title(23, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                Text("When you share a photo, finish a plan, or mark a conversation discussed, you can revisit it here.")
                     .foregroundStyle(LockedInTheme.muted)
             }
             .lockedInCard()
         }
         if !snapshot.plans.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                sectionTitle("Plans")
+                sectionTitle("Things we did")
                 ForEach(snapshot.plans) { plan in
                     NavigationLink(value: TogetherRoute.plan(relationshipID: relationshipID, planID: plan.id)) {
                         OurWeekRow(title: plan.title, detail: "\(dayLabel(plan.completedAt)) · Marked done") {
@@ -114,11 +117,23 @@ struct OurWeekView: View {
         }
         if !snapshot.memories.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                sectionTitle("Memories")
-                ForEach(snapshot.memories) { photo in
+                sectionTitle("Moments we kept")
+                ForEach(Array(snapshot.memories.enumerated()), id: \.element.id) { index, photo in
                     NavigationLink(value: TogetherRoute.memory(relationshipID: relationshipID, photoID: photo.id)) {
-                        OurWeekRow(title: photo.title, detail: "\(dayLabel(photo.sharedAt)) · \(photo.envelopeTitle ?? "Shared photo")") {
-                            OurWeekThumbnail(recap: recap, relationshipID: relationshipID, accessID: accessID, photoID: photo.id)
+                        let detail = "\(dayLabel(photo.sharedAt)) · \(photo.envelopeTitle ?? "Shared photo")"
+                        if index == 0 {
+                            VStack(alignment: .leading, spacing: 10) {
+                                OurWeekThumbnail(recap: recap, relationshipID: relationshipID, accessID: accessID,
+                                                 photoID: photo.id, featured: true).accessibilityHidden(true)
+                                Text(verbatim: photo.title).font(LockedInTheme.title(24, relativeTo: .title2))
+                                Text(verbatim: detail).font(.footnote).foregroundStyle(LockedInTheme.muted)
+                            }
+                            .lockedInCard(surface: LockedInTheme.blush)
+                            .accessibilityElement(children: .combine)
+                        } else {
+                            OurWeekRow(title: photo.title, detail: detail) {
+                                OurWeekThumbnail(recap: recap, relationshipID: relationshipID, accessID: accessID, photoID: photo.id)
+                            }
                         }
                     }
                     .buttonStyle(.plain)
@@ -141,7 +156,7 @@ struct OurWeekView: View {
     }
 
     private func sectionTitle(_ title: String) -> some View {
-        Text(title).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
+        Text(title).font(LockedInTheme.title(24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
     }
 
     private func icon(_ symbol: String) -> some View {
@@ -194,19 +209,23 @@ private struct OurWeekThumbnail: View {
     let relationshipID: UUID
     let accessID: UUID
     let photoID: UUID
+    var featured = false
     @State private var image: UIImage?
 
     var body: some View {
         Rectangle().fill(LockedInTheme.blush)
             .overlay {
                 if let image, recap.accessID(in: relationshipID) == accessID {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: 48, height: 48).clipped()
+                    GeometryReader { bounds in
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: bounds.size.width, height: bounds.size.height).clipped()
+                    }
                 } else {
                     Image(systemName: "photo").foregroundStyle(LockedInTheme.accent)
                 }
             }
-            .frame(width: 48, height: 48)
-            .clipShape(.rect(cornerRadius: 10))
+            .frame(width: featured ? nil : 48, height: featured ? 190 : 48)
+            .clipShape(.rect(cornerRadius: featured ? 16 : 10))
             .task(id: accessID) {
                 guard image == nil, let data = try? await recap.readThumbnail(photoID, in: relationshipID, accessID: accessID),
                       !Task.isCancelled else { return }

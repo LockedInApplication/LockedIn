@@ -61,6 +61,7 @@ struct ChatView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LockedInTheme.canvas.ignoresSafeArea())
         .foregroundStyle(LockedInTheme.ink)
+        .font(LockedInTheme.text())
         .navigationTitle(store.chatError == .spaceUnavailable ? "Chat unavailable" : thread.partnerName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -153,7 +154,9 @@ struct ChatView: View {
                     Text("You can keep chatting either way.").font(.footnote).foregroundStyle(LockedInTheme.muted)
                     VStack(alignment: .leading) { incomingLockInActions(id) }
                 case .locked:
-                    Text("You both chose to lock in.").font(.subheadline.weight(.semibold))
+                    Label("Just the two of you", systemImage: "heart.fill")
+                        .font(LockedInTheme.title(20, relativeTo: .headline))
+                        .foregroundStyle(LockedInTheme.accent)
                     Button(openingTogether ? "Opening Together…" : "Open Together") {
                         openingTogether = true
                         openTogetherFailed = false
@@ -162,7 +165,7 @@ struct ChatView: View {
                             openingTogether = false
                         }
                     }
-                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    .font(LockedInTheme.text(14, relativeTo: .subheadline, strong: true)).frame(minHeight: 44)
                     .disabled(openingTogether)
                     if openTogetherFailed {
                         Text("Couldn’t open Together from this chat. Try again in a moment.")
@@ -179,8 +182,9 @@ struct ChatView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(maxWidth: 560, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .background(LockedInTheme.blush)
+            .background(store.lockIn == .locked ? LockedInTheme.peach : LockedInTheme.blush, in: .rect(cornerRadius: 18))
+            .padding(.horizontal, 16).padding(.bottom, 6)
+            .frame(maxWidth: .infinity, alignment: .center)
             .disabled(store.isChoosingLockIn || !store.canUseChat)
         }
     }
@@ -263,7 +267,9 @@ struct ChatView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
-            .background(mine ? LockedInTheme.blush : LockedInTheme.paper, in: .rect(cornerRadius: 16))
+            .background(mine ? LockedInTheme.blush : store.lockIn == .locked ? LockedInTheme.peach : LockedInTheme.paper,
+                        in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: mine ? 18 : 6,
+                                                   bottomTrailingRadius: mine ? 6 : 18, topTrailingRadius: 18))
             .accessibilityElement(children: .combine)
             if !mine {
                 Button {

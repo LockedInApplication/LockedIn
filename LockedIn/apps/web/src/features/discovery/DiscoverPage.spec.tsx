@@ -118,15 +118,15 @@ it("shows an off visibility switch without checking location or loading candidat
   expect(state.resourceKeys.filter(Boolean)).toEqual(["profile"]);
 });
 
-it.each([true, false])("offers matching setup without starting a search (published: %s)", published => {
+it.each([true, false])("offers the appropriate setup without starting a search (published: %s)", published => {
   state.canDiscover = true;
   state.published = published;
   state.matching = { required: true, complete: false };
   state.location = { required: true, areaId: null, expiresAt: null };
   const html = renderToStaticMarkup(<DiscoverPage />);
-  expect(html).toContain(">Set up matching</button>");
+  expect(html).toContain(published ? ">Set up matching</button>" : ">Set up your profile</button>");
+  expect(html).not.toContain(published ? ">Set up your profile</button>" : ">Set up matching</button>");
   expect(html).not.toContain("Confirm my location");
-  expect(html).not.toContain("Set up my profile");
   expect(state.resourceKeys.filter(Boolean)).toEqual(["profile"]);
 });
 
@@ -134,7 +134,7 @@ it("still requires publication, active visibility, and a current location after 
   state.canDiscover = true;
   state.matching = { required: true, complete: true };
   state.published = false;
-  expect(renderToStaticMarkup(<DiscoverPage />)).toContain("Set up my profile");
+  expect(renderToStaticMarkup(<DiscoverPage />)).toContain("Set up your profile");
   state.published = true;
   state.paused = true;
   expect(renderToStaticMarkup(<DiscoverPage />)).toContain("Your visibility is paused.");

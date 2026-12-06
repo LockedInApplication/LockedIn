@@ -318,6 +318,7 @@ private struct DiscoveryDraftSheet: View {
     @State private var interests: String
     @State private var languages: String
     @State private var height: String
+    @State private var heightInInches = false
     @State private var validate = false
 
     init(store: DiscoveryProfileStore, form: DiscoveryDraftForm) {
@@ -335,30 +336,58 @@ private struct DiscoveryDraftSheet: View {
             WorkspacePage {
                 Text("This stays private until you publish it.").foregroundStyle(LockedInTheme.muted)
                 VStack(alignment: .leading, spacing: 14) {
-                    TextField("Public name", text: $draft.publicName)
-                        .textContentType(.nickname)
-                    Picker("Avatar", selection: $draft.avatarPreset) {
-                        ForEach(DiscoveryProfileFields.Avatar.allCases, id: \.self) { avatar in
-                            Text(avatar.rawValue.capitalized).tag(avatar)
-                        }
+                    labeledField("Public name (required)") {
+                        TextField("Public name", text: $draft.publicName).textContentType(.nickname)
                     }
-                    TextField("Short introduction (optional)", text: $draft.bio, axis: .vertical).lineLimit(3...6)
-                    Picker("Looking for", selection: $draft.intention) {
-                        ForEach(DiscoveryProfileFields.Intention.allCases, id: \.self) { option in Text(option.label).tag(option) }
+                    labeledField("Short introduction (optional)") {
+                        TextField("Short introduction", text: $draft.bio, axis: .vertical).lineLimit(3...6)
                     }
-                    TextField("Interests, separated by commas", text: $interests)
-                    TextField("Communication pace (optional)", text: Binding(get: { draft.pace ?? "" }, set: { draft.pace = $0 }))
                     if form.access.worldwide {
-                        Text("People see Nearby, not your precise location.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                        Text("Confirm your location separately in Discover. Other people only see Nearby.")
+                            .font(.footnote).foregroundStyle(LockedInTheme.muted)
                     } else {
-                        Picker("Discovery city", selection: $draft.areaId) {
-                            Text("Choose a city").tag("")
-                            ForEach(form.access.allowedAreas) { area in Text(area.label).tag(area.id) }
+                        labeledField("Discovery city (required)") {
+                            Picker("Discovery city", selection: $draft.areaId) {
+                                Text("Select a supported city").tag("")
+                                ForEach(form.access.allowedAreas) { area in Text(area.label).tag(area.id) }
+                            }
                         }
                     }
                 }
                 .textFieldStyle(.roundedBorder).lockedInCard()
-                extras
+                DisclosureGroup("Optional profile details") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        labeledField("Avatar") {
+                            Picker("Avatar", selection: $draft.avatarPreset) {
+                                ForEach(DiscoveryProfileFields.Avatar.allCases, id: \.self) { avatar in
+                                    Text(avatar.rawValue.capitalized).tag(avatar)
+                                }
+                            }
+                        }
+                        labeledField("What are you looking for?") {
+                            Picker("What are you looking for?", selection: $draft.intention) {
+                                ForEach(DiscoveryProfileFields.Intention.allCases, id: \.self) { option in Text(option.label).tag(option) }
+                            }
+                        }
+                        labeledField("Interests") {
+                            TextField("Interests", text: $interests)
+                            Text("Up to five, separated by commas; 30 characters each.")
+                                .font(.footnote).foregroundStyle(LockedInTheme.muted)
+                        }
+                        labeledField("Communication pace (optional)") {
+                            TextField("Communication pace", text: Binding(get: { draft.pace ?? "" }, set: { draft.pace = $0 }))
+                        }
+                        extras
+                    }
+                    .padding(.top, 10)
+                    .textFieldStyle(.roundedBorder)
+                }
+                .lockedInCard()
+                if draft.publicName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("Enter a public name to continue.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                } else if draft.areaId.isEmpty {
+                    Text("Choose a Discovery city to continue.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                }
                 if validate && prepared == nil {
                     Text("Add a public name (up to 60 characters) and choose a city. Keep the introduction under 500 characters, other answers under 240, and use up to five different interests of 30 characters each.")
                         .font(.footnote).foregroundStyle(LockedInTheme.accent)
@@ -380,6 +409,13 @@ private struct DiscoveryDraftSheet: View {
             }
         }
         .interactiveDismissDisabled(store.isWriting)
+    }
+
+    private func labeledField<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.subheadline.weight(.semibold))
+            content()
+        }
     }
 
     private var extras: some View {
@@ -409,8 +445,31 @@ private struct DiscoveryDraftSheet: View {
                     }
                     .frame(minHeight: 44)
                 }
-                TextField("Height in cm (90–250)", text: $height).keyboardType(.numberPad)
-                TextField("Languages, separated by commas", text: $languages)
+                labeledField("Height units") {
+                    Picker("Height units", selection: $heightInInches) {
+                        Text("Centimeters").tag(false)
+                        Text("Feet and inches").tag(true)
+                    }
+                }
+                labeledField("Height") {
+                    Picker("Height", selection: Binding(get: {
+                        guard let cm = Int(height) else { return 0 }
+                        return heightInInches ? Int((Double(cm) / 2.54).rounded()) : cm
+                    }, set: { value in
+                        height = value == 0 ? "" : String(heightInInches
+                            ? min(250, max(90, Int((Double(value) * 2.54).rounded()))) : value)
+                    })) {
+                        Text("Don’t show").tag(0)
+                        ForEach(heightInInches ? 35...98 : 90...250, id: \.self) { value in
+                            Text(heightInInches ? "\(value / 12)′ \(value % 12)″" : "\(value) cm").tag(value)
+                        }
+                    }
+                }
+                labeledField("Languages") {
+                    TextField("Languages", text: $languages)
+                    Text("Up to five, separated by commas.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                }
+                labeledField("Pets") {
                 Picker("Pets", selection: Binding(get: { draft.about?.pets }, set: { value in
                     var about = draft.about ?? .init()
                     about.pets = value
@@ -419,6 +478,8 @@ private struct DiscoveryDraftSheet: View {
                     Text("Don’t show").tag(nil as DiscoveryProfileFields.About.Pets?)
                     ForEach(DiscoveryProfileFields.About.Pets.allCases, id: \.self) { pet in Text(pet.label).tag(Optional(pet)) }
                 }
+                }
+                labeledField("Family plans") {
                 Picker("Family plans", selection: Binding(get: { draft.about?.familyPlans }, set: { value in
                     var about = draft.about ?? .init()
                     about.familyPlans = value
@@ -426,6 +487,7 @@ private struct DiscoveryDraftSheet: View {
                 })) {
                     Text("Don’t show").tag(nil as DiscoveryProfileFields.About.FamilyPlans?)
                     ForEach(DiscoveryProfileFields.About.FamilyPlans.allCases, id: \.self) { option in Text(option.label).tag(Optional(option)) }
+                }
                 }
             }
             .padding(.top, 10).textFieldStyle(.roundedBorder)

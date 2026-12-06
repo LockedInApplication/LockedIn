@@ -10,6 +10,19 @@ public struct WorkspaceOverview: Decodable, Equatable, Sendable {
     public struct Relationship: Decodable, Equatable, Sendable {
         public struct Partner: Decodable, Equatable, Sendable {
             public let name: String
+            private let email: String?
+
+            init(name: String, email: String? = nil) {
+                self.name = name
+                self.email = email
+            }
+
+            public var messagingDisplayName: String? {
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                // The overview can use the account email as its last-resort name.
+                guard !trimmed.isEmpty, trimmed.caseInsensitiveCompare(email ?? "") != .orderedSame else { return nil }
+                return trimmed
+            }
         }
 
         public let id: UUID

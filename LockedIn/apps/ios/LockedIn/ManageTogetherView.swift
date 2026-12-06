@@ -17,7 +17,7 @@ struct ManageTogetherView: View {
     private var linkedChat: InboxThread? {
         guard let pair = store.overview?.relationship, pair.id == relationshipID,
               let id = store.overview?.togetherChatID, store.inbox?.canOpen(.shared(id)) == true else { return nil }
-        return .init(id: .shared(id), partnerName: pair.partner.name, source: .together)
+        return .init(id: .shared(id), partnerName: pair.partner.messagingDisplayName ?? "Your partner", source: .together)
     }
 
     private var confirmation: Binding<LeaveTogetherConfirmation?> {

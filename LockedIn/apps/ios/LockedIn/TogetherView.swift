@@ -226,10 +226,11 @@ struct TogetherView: View {
                 }
                 letter(partner: pair.partner.name, firstNote: pair)
                 if let chatID = store.overview?.togetherChatID, store.inbox?.canOpen(.shared(chatID)) == true {
+                    let name = pair.partner.messagingDisplayName ?? "Your partner"
                     Button {
-                        onMessage(.init(id: .shared(chatID), partnerName: pair.partner.name, source: .together))
+                        onMessage(.init(id: .shared(chatID), partnerName: name, source: .together))
                     } label: {
-                        Label("Message \(pair.partner.name)", systemImage: "bubble.left")
+                        Label(pair.partner.messagingDisplayName.map { "Message \($0)" } ?? "Message your partner", systemImage: "bubble.left")
                     }
                     .buttonStyle(LockedInPrimary())
                 }

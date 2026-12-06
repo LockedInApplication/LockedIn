@@ -7,6 +7,7 @@ struct DiscoveryResults: View {
     let sample: Bool
     let onInbox: () -> Void
     let onTogether: () -> Void
+    @State private var areaExpanded = false
 
     var body: some View {
         if store.gate == .unpublished {
@@ -29,21 +30,39 @@ struct DiscoveryResults: View {
 
     private func results(_ page: DiscoveryCandidatePage) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(store.search == .nearby ? "People nearby" : "People to get to know")
-                .font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
             if let notice = store.notice {
                 Text(sample ? "Contact blocked in the sample." : notice).foregroundStyle(LockedInTheme.accent)
             }
-            searchControls
+            DisclosureGroup(isExpanded: $areaExpanded) {
+                VStack(alignment: .leading, spacing: 8) { searchControls }
+                    .padding(.top, 4)
+            } label: {
+                Label(areaTitle, systemImage: "location")
+                    .font(LockedInTheme.text(strong: true))
+                    .frame(minHeight: 44)
+            }
+            .padding(.horizontal, 14)
+            .background(LockedInTheme.blush, in: .rect(cornerRadius: 14))
             if page.items.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(page.nextCursor != nil ? "No profiles on this page." : "No profiles to show here yet.")
-                        .font(.system(.title3, design: .serif))
-                    Text(page.nextCursor == nil ? "We don’t expand your search automatically."
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: "person.2").font(.title2).foregroundStyle(LockedInTheme.accent)
+                        .accessibilityHidden(true)
+                    Text(page.nextCursor != nil ? "No profiles on this page" : "No profiles to show yet")
+                        .font(LockedInTheme.title(23, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                    Text(page.nextCursor == nil ? "No profiles fit this search right now. Your preferences won’t change unless you update them."
                          : "You can see more results without changing your preferences.")
                         .foregroundStyle(LockedInTheme.muted)
+                    if page.nextCursor == nil {
+                        if !sample, store.access?.canManageMatching == true {
+                            NavigationLink("Review preferences", value: DiscoveryRoute.preferences(.matching))
+                                .buttonStyle(LockedInPrimary())
+                        } else {
+                            Button("Check again") { Task { await store.load() } }.buttonStyle(LockedInPrimary())
+                                .disabled(store.isLoading || store.isSubmittingSafety)
+                        }
+                    }
                 }
-                .lockedInCard()
+                .lockedInCard(surface: LockedInTheme.blush)
             } else {
                 ForEach(page.items) { candidate in
                     NavigationLink(value: DiscoveryRoute.candidate(candidate.id)) {
@@ -65,6 +84,17 @@ struct DiscoveryResults: View {
                 }
             }
         }
+    }
+
+    private var areaTitle: String {
+        switch store.search {
+        case .distance:
+            if let miles = store.distance?.preference?.maxDistanceMiles { return "Your area · \(miles) mi" }
+        case .city(let id):
+            if let city = store.access?.label(for: id) { return city }
+        default: break
+        }
+        return "Your area"
     }
 
     @ViewBuilder private var searchControls: some View {
@@ -90,9 +120,6 @@ struct DiscoveryResults: View {
         case nil: EmptyView()
         }
         if !sample {
-            if store.access?.canManageMatching == true {
-                NavigationLink("Matching preferences", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44)
-            }
             if store.access?.location?.required == true {
                 NavigationLink("Update confirmed area", value: DiscoveryRoute.preferences(.location, store.access?.location)).frame(minHeight: 44)
             } else if store.distance?.configured == true || store.distance?.preference != nil {

@@ -7,6 +7,7 @@ struct DiscoveryResults: View {
     let sample: Bool
     let onInbox: () -> Void
     let onTogether: () -> Void
+    @State private var areaExpanded = false
 
     var body: some View {
         if store.gate == .unpublished {
@@ -29,21 +30,39 @@ struct DiscoveryResults: View {
 
     private func results(_ page: DiscoveryCandidatePage) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(store.search == .nearby ? "People nearby" : "People to get to know")
-                .font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
             if let notice = store.notice {
                 Text(sample ? "Contact blocked in the sample." : notice).foregroundStyle(LockedInTheme.accent)
             }
-            searchControls
+            DisclosureGroup(isExpanded: $areaExpanded) {
+                VStack(alignment: .leading, spacing: 8) { searchControls }
+                    .padding(.top, 4)
+            } label: {
+                Label(areaTitle, systemImage: "location")
+                    .font(LockedInTheme.text(strong: true))
+                    .frame(minHeight: 44)
+            }
+            .padding(.horizontal, 14)
+            .background(LockedInTheme.blush, in: .rect(cornerRadius: 14))
             if page.items.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(page.nextCursor != nil ? "No profiles on this page." : "No profiles to show here yet.")
-                        .font(.system(.title3, design: .serif))
-                    Text(page.nextCursor == nil ? "We don’t expand your search automatically."
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: "person.2").font(.title2).foregroundStyle(LockedInTheme.accent)
+                        .accessibilityHidden(true)
+                    Text(page.nextCursor != nil ? "No profiles on this page" : "No profiles to show yet")
+                        .font(LockedInTheme.title(23, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                    Text(page.nextCursor == nil ? "No profiles fit this search right now. Your preferences won’t change unless you update them."
                          : "You can see more results without changing your preferences.")
                         .foregroundStyle(LockedInTheme.muted)
+                    if page.nextCursor == nil {
+                        if !sample, store.access?.canManageMatching == true {
+                            NavigationLink("Review preferences", value: DiscoveryRoute.preferences(.matching))
+                                .buttonStyle(LockedInPrimary())
+                        } else {
+                            Button("Check again") { Task { await store.load() } }.buttonStyle(LockedInPrimary())
+                                .disabled(store.isLoading || store.isSubmittingSafety)
+                        }
+                    }
                 }
-                .lockedInCard()
+                .lockedInCard(surface: LockedInTheme.blush)
             } else {
                 ForEach(page.items) { candidate in
                     NavigationLink(value: DiscoveryRoute.candidate(candidate.id)) {
@@ -65,6 +84,17 @@ struct DiscoveryResults: View {
                 }
             }
         }
+    }
+
+    private var areaTitle: String {
+        switch store.search {
+        case .distance:
+            if let miles = store.distance?.preference?.maxDistanceMiles { return "Your area · \(miles) mi" }
+        case .city(let id):
+            if let city = store.access?.label(for: id) { return city }
+        default: break
+        }
+        return "Your area"
     }
 
     @ViewBuilder private var searchControls: some View {
@@ -90,13 +120,10 @@ struct DiscoveryResults: View {
         case nil: EmptyView()
         }
         if !sample {
-            if store.access?.canManageMatching == true {
-                DiscoveryWebLink("Matching preferences on the web", path: "/discover/matching")
-            }
             if store.access?.location?.required == true {
-                DiscoveryWebLink("Update confirmed area on the web", path: "/discover")
+                NavigationLink("Update confirmed area", value: DiscoveryRoute.preferences(.location, store.access?.location)).frame(minHeight: 44)
             } else if store.distance?.configured == true || store.distance?.preference != nil {
-                DiscoveryWebLink("Distance preferences on the web", path: "/discover")
+                NavigationLink("Distance preferences", value: DiscoveryRoute.preferences(.distance)).frame(minHeight: 44)
             }
         }
     }
@@ -114,9 +141,9 @@ struct DiscoveryResults: View {
             case .profileCity:
                 NavigationLink("Set up your profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
             case .matching:
-                if !sample { DiscoveryWebLink("Set up matching on the web", path: "/discover/matching") }
+                if !sample { NavigationLink("Set up private matching", value: DiscoveryRoute.preferences(.matching)).frame(minHeight: 44) }
             case .location:
-                if !sample { DiscoveryWebLink("Confirm your location on the web", path: "/discover") }
+                if !sample { NavigationLink("Confirm your location", value: DiscoveryRoute.preferences(.location, store.access?.location)).frame(minHeight: 44) }
             case .unavailable: EmptyView()
             }
             Button("Go to Inbox", action: onInbox).frame(minHeight: 44)
@@ -239,7 +266,7 @@ private struct DiscoveryPreviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             RoundedRectangle(cornerRadius: 14).fill(LockedInTheme.blush)
-                .frame(height: 165)
+                .frame(height: 242)
                 .overlay {
                 if let image {
                     GeometryReader { proxy in
@@ -252,17 +279,17 @@ private struct DiscoveryPreviewCard: View {
                 }
             }
             .clipShape(.rect(cornerRadius: 14)).accessibilityHidden(true)
-            Text(candidate.fields.publicName).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
+            Text(candidate.fields.publicName).font(LockedInTheme.title(24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
             Text(candidate.fields.intention.label).font(.subheadline.weight(.medium))
                 .foregroundStyle(LockedInTheme.accent)
             if !candidate.fields.bio.isEmpty { Text(candidate.fields.bio).lineLimit(3) }
             if let interest = candidate.recommendation?.sharedInterests.first {
-                Label("Shared interest: \(interest)", systemImage: "sparkle")
+                Label("You both like \(interest)", systemImage: "sparkle")
                     .font(.subheadline).foregroundStyle(LockedInTheme.muted)
             }
             Label("View profile", systemImage: "arrow.right")
-                .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(.white).background(LockedInTheme.accent, in: .rect(cornerRadius: 12))
+                .font(LockedInTheme.text(strong: true)).frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(.white).background(LockedInTheme.action, in: .rect(cornerRadius: 12))
         }
         .lockedInCard().foregroundStyle(LockedInTheme.ink)
         .accessibilityElement(children: .combine)
@@ -291,13 +318,14 @@ struct DiscoveryCandidateView: View {
             if visible {
                 if let profile = store.candidate, profile.id == id, let access = store.access {
                     if sample { Text("Sample profile").font(.footnote).foregroundStyle(LockedInTheme.accent) }
-                    DiscoveryProfilePreview(title: "Discovery profile", fields: profile.fields, access: access)
                     ForEach(profile.photos) { photo in
                         DiscoveryCandidatePhoto(store: store, profile: profile.id, photo: photo.id, caption: profile.photoPrompt(for: photo))
                     }
+                    DiscoveryProfilePreview(title: "Discovery profile", fields: profile.fields, access: access)
                     if let why = profile.recommendation { recommendations(why, nearby: profile.fields.areaId == "nearby") }
                     if !sample {
-                        DiscoveryWebLink("Start a conversation on the web", path: "/connections?profile=\(id.uuidString.lowercased())")
+                        Link("Start a conversation on the web", destination: LockedInSite.page("/connections?profile=\(id.uuidString.lowercased())"))
+                            .buttonStyle(LockedInPrimary())
                     }
                     safety
                 } else if store.isOpening {

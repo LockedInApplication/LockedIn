@@ -3,6 +3,7 @@ import SwiftUI
 
 struct InboxView: View {
     let store: InboxStore
+    let accountPhotos: LockedInStore
     let sample: Bool
     let isActive: Bool
     let safetyTarget: ChatKey?
@@ -19,9 +20,8 @@ struct InboxView: View {
     var body: some View {
         NavigationStack {
             WorkspacePage {
-                LockedInWordmark()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Inbox").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                    Text("Inbox").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
                     Text(sample ? "Sample space · Only on this device" : "Pick up where you left off.")
                         .foregroundStyle(LockedInTheme.muted)
                 }
@@ -34,19 +34,21 @@ struct InboxView: View {
                     }
                     .buttonStyle(LockedInPrimary())
                 }
-                threadList
                 if !sample {
                     Link(destination: LockedInSite.page("/connections")) {
-                        Label("Invitations on the web", systemImage: "arrow.up.right")
+                        Label("Review invitations on the web", systemImage: "envelope")
                             .frame(minHeight: 44, alignment: .leading)
+                            .lockedInCard(surface: LockedInTheme.peach)
                     }
                 }
+                Text("Messages").font(LockedInTheme.title(24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                threadList
             }
             .refreshable { await store.refreshInbox() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: selectedKey) { key in
                 if let selected = store.selected, selected.id == key {
-                    ChatView(store: store, thread: selected, sample: sample, isActive: isActive,
+                    ChatView(store: store, accountPhotos: accountPhotos, thread: selected, sample: sample, isActive: isActive,
                              openSafetyOnEntry: isActive && safetyTarget == key,
                              onSafetyOpened: { onSafetyOpened(key) }, onBackToManage: { onBackToManage(key) },
                              onOpenTogether: onOpenTogether)
@@ -95,7 +97,7 @@ struct InboxView: View {
                 }
                 .lockedInCard()
             }
-            VStack(spacing: 10) {
+            LazyVStack(spacing: 10) {
                 ForEach(page.threads) { row in
                     Button { store.open(row) } label: { threadRow(row) }
                         .buttonStyle(.plain)
@@ -122,11 +124,8 @@ struct InboxView: View {
 
     private func threadRow(_ thread: InboxThread) -> some View {
         HStack(spacing: 14) {
-            Text(String(thread.partnerName.prefix(1)).uppercased())
-                .font(.headline)
-                .frame(width: 44, height: 44)
-                .background(LockedInTheme.blush, in: .circle)
-                .accessibilityHidden(true)
+            PartnerAccountPhoto(store: accountPhotos, scope: .chat(thread.id),
+                                name: thread.partnerName, active: isActive && store.selected == nil)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: thread.partnerName).font(.headline)
                 Text(thread.source.label).font(.subheadline).foregroundStyle(LockedInTheme.muted)

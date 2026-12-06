@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000016 /* CozyDen.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* CozyDen.xcassets */; };
+		A10000000000000000000070 /* Typography in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000070 /* Typography */; };
+		A10000000000000000000071 /* AccountPhotoViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000071 /* AccountPhotoViews.swift */; };
 		B10000000000000000000003 = {isa = PBXBuildFile; fileRef = B10000000000000000000001; };
 		B10000000000000000000004 = {isa = PBXBuildFile; productRef = B1000000000000000000000C; };
 		B10000000000000000000005 = {isa = PBXBuildFile; fileRef = B10000000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -30,12 +32,15 @@
 		A10000000000000000000011 /* AtlasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* AtlasView.swift */; };
 		A10000000000000000000012 /* ManageTogetherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* ManageTogetherView.swift */; };
 		A10000000000000000000013 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* DiscoverView.swift */; };
+		A10000000000000000000069 /* DiscoveryPreferenceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000069 /* DiscoveryPreferenceViews.swift */; };
 		A10000000000000000000014 /* DiscoveryBrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* DiscoveryBrowseView.swift */; };
 		A10000000000000000000015 /* LittlePalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* LittlePalView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A20000000000000000000016 /* CozyDen.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = CozyDen.xcassets; sourceTree = "<group>"; };
+		A20000000000000000000070 /* Typography */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Typography; sourceTree = "<group>"; };
+		A20000000000000000000071 /* AccountPhotoViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPhotoViews.swift; sourceTree = "<group>"; };
 		B10000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LittlePalWidgets.swift; path = LittlePalWidgets/LittlePalWidgets.swift; sourceTree = "<group>"; };
 		B10000000000000000000002 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = LittlePalWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; includeInIndex = 0; };
 		A20000000000000000000001 /* LockedInApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedInApp.swift; sourceTree = "<group>"; };
@@ -57,6 +62,7 @@
 		A20000000000000000000011 /* AtlasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasView.swift; sourceTree = "<group>"; };
 		A20000000000000000000012 /* ManageTogetherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManageTogetherView.swift; sourceTree = "<group>"; };
 		A20000000000000000000013 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
+		A20000000000000000000069 /* DiscoveryPreferenceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryPreferenceViews.swift; sourceTree = "<group>"; };
 		A20000000000000000000014 /* DiscoveryBrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryBrowseView.swift; sourceTree = "<group>"; };
 		A20000000000000000000015 /* LittlePalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LittlePalView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -104,9 +110,12 @@
 				A20000000000000000000011 /* AtlasView.swift */,
 				A20000000000000000000012 /* ManageTogetherView.swift */,
 				A20000000000000000000013 /* DiscoverView.swift */,
+				A20000000000000000000069 /* DiscoveryPreferenceViews.swift */,
 				A20000000000000000000014 /* DiscoveryBrowseView.swift */,
 				A20000000000000000000015 /* LittlePalView.swift */,
 				A20000000000000000000016 /* CozyDen.xcassets */,
+				A20000000000000000000070 /* Typography */,
+				A20000000000000000000071 /* AccountPhotoViews.swift */,
 			);
 			path = LockedIn;
 			sourceTree = "<group>";
@@ -193,6 +202,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000016 /* CozyDen.xcassets in Resources */,
+				A10000000000000000000070 /* Typography in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -222,6 +232,8 @@
 				A10000000000000000000011 /* AtlasView.swift in Sources */,
 				A10000000000000000000012 /* ManageTogetherView.swift in Sources */,
 				A10000000000000000000013 /* DiscoverView.swift in Sources */,
+				A10000000000000000000069 /* DiscoveryPreferenceViews.swift in Sources */,
+				A10000000000000000000071 /* AccountPhotoViews.swift in Sources */,
 				A10000000000000000000014 /* DiscoveryBrowseView.swift in Sources */,
 				A10000000000000000000015 /* LittlePalView.swift in Sources */,
 			);

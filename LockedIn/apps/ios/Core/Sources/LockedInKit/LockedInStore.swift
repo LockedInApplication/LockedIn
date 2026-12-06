@@ -749,6 +749,36 @@ import Observation
         try await api.setLittlePalPushToken(token, ownerID: current.ownerID)
     }
 
+    public func accountPhoto(_ scope: AccountPhotoScope) async throws -> Data? {
+        try await withAccountPhotoAPI { try await $0.accountPhoto(scope, ownerID: $1) }
+    }
+
+    public func saveAccountPhoto(_ photo: PreparedMemoryPhoto) async throws -> Data {
+        try await withAccountPhotoAPI { try await $0.saveAccountPhoto(photo, ownerID: $1) }
+    }
+
+    public func removeAccountPhoto() async throws {
+        try await withAccountPhotoAPI { try await $0.removeAccountPhoto(ownerID: $1) }
+    }
+
+    private func withAccountPhotoAPI<T>(_ action: (LockedInAPI, String) async throws -> T) async throws -> T {
+        guard let current = connection, let api = current.service as? LockedInAPI,
+              overview?.user.id == current.ownerID else { throw LockedInError.spaceUnavailable }
+        do {
+            try Task.checkCancellation()
+            let value = try await action(api, current.ownerID)
+            try Task.checkCancellation()
+            guard connection?.id == current.id else { throw CancellationError() }
+            return value
+        } catch {
+            if !Task.isCancelled, connection?.id == current.id,
+               let failure = error as? LockedInError, failure.endsSession {
+                await handle(failure)
+            }
+            throw error
+        }
+    }
+
     private func checkedOverview(_ connection: Connection) async throws -> WorkspaceOverview {
         let summary = try await connection.service.overview()
         guard summary.user.id == connection.ownerID else { throw LockedInError.accountChanged }

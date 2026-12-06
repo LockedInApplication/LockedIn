@@ -300,6 +300,7 @@ private struct WorkspaceTabs: View {
                 if let discovery = store.discoveryProfile {
                     DiscoverView(store: discovery, browse: store.discoveryBrowse, sample: store.isSample,
                                  active: tab == .discover && phase == .active && !covered,
+                                 keepsSystemHandoff: tab == .discover && phase != .background,
                                  path: $discoveryPath, onInbox: openInbox, onBackToTogether: {
                         discoveryPath.removeAll()
                         tab = .together
@@ -312,7 +313,7 @@ private struct WorkspaceTabs: View {
             .tabItem { Label("Discover", systemImage: "safari") }.tag(Tab.discover)
             Group {
                 if let inbox = store.inbox {
-                    InboxView(store: inbox, sample: store.isSample,
+                    InboxView(store: inbox, accountPhotos: store, sample: store.isSample,
                               isActive: tab == .inbox && phase == .active && !covered,
                               safetyTarget: safetyTarget,
                               onInvite: store.canInvite ? { store.beginInvite() } : nil,
@@ -350,9 +351,11 @@ private struct WorkspaceTabs: View {
                          palLinkRequest: palLinkRequest, palLinkOpensDate: palLinkOpensDate, onPalLinkHandled: onPalLinkHandled)
             .tabItem { Label("Together", systemImage: "link") }.tag(Tab.together)
             ProfileView(store: store, account: account,
+                        active: tab == .profile && phase == .active && !covered,
                         onDiscoveryProfile: store.discoveryProfile != nil ? { openDiscovery(.profile) } : nil)
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
+        .tint(LockedInTheme.accent)
         .onChange(of: palLinkRequest, initial: true) { _, request in
             if request != nil { tab = .together }
         }
@@ -507,29 +510,32 @@ private struct WebFeatureView: View {
 private struct ProfileView: View {
     let store: LockedInStore
     let account: WorkspaceOverview.Member
+    let active: Bool
     let onDiscoveryProfile: (() -> Void)?
 
     var body: some View {
         WorkspacePage {
-            LockedInWordmark()
-            Text("Profile").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(account.name ?? "Your profile").font(.system(.title2, design: .serif))
-                if store.isSample {
-                    Text("Sample account").foregroundStyle(LockedInTheme.muted)
-                } else {
-                    Text(verbatim: account.email).foregroundStyle(LockedInTheme.muted)
-                    Link("Profile and settings on the web", destination: LockedInSite.page("/profile"))
-                        .frame(minHeight: 44, alignment: .leading)
-                    Link("Together privacy notice", destination: LockedInSite.page("/privacy"))
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                if let onDiscoveryProfile {
-                    Button("Discovery profile", action: onDiscoveryProfile)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
+            Text("Profile").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
+            AccountPhotoEditor(store: store, account: account, active: active)
+            if let onDiscoveryProfile {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Discovery profile").font(LockedInTheme.title(23, relativeTo: .title2))
+                    Text("Preview what people see and manage your photos.").foregroundStyle(LockedInTheme.muted)
+                    Button("Open Discovery profile", action: onDiscoveryProfile).buttonStyle(LockedInPrimary())
+                }.lockedInCard()
             }
-            .lockedInCard()
+            if !store.isSample {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Account & privacy").font(LockedInTheme.title(23, relativeTo: .title2))
+                    Link(destination: LockedInSite.page("/profile")) {
+                        Label("Account settings on the web", systemImage: "arrow.up.right").frame(minHeight: 44)
+                    }
+                    Link(destination: LockedInSite.page("/privacy")) {
+                        Label("Together privacy notice", systemImage: "lock.shield").frame(minHeight: 44)
+                    }
+                }
+                .lockedInCard()
+            }
             Button(store.isSample ? "Exit sample space" : "Log out") { Task { await store.signOut() } }
                 .frame(minHeight: 44, alignment: .leading)
                 .disabled(store.isBusy)

@@ -5,7 +5,7 @@ public struct DiscoveryProfileAccess: Decodable, Equatable, Sendable {
         public let id: String
         public let label: String
     }
-    public struct Location: Decodable, Equatable, Sendable {
+    public struct Location: Decodable, Hashable, Sendable {
         public let required: Bool
         public let mode: String?
         public let areaId: String?
@@ -115,6 +115,11 @@ public struct DiscoveryProfileFields: Codable, Equatable, Sendable {
     public var pace: String?
     public var areaId: String
     public private(set) var photoIds: [String]?
+    mutating func selectDiscoveryPhotos(_ ids: [UUID]) {
+        let selected = ids.map { $0.uuidString.lowercased() }
+        photoIds = selected
+        photoPrompts = photoPrompts?.filter { selected.contains($0.photoId.lowercased()) }
+    }
     private var promptAnswer: String?
     private var prompts: [Prompt]?
     private(set) var photoPrompts: [PhotoPrompt]?

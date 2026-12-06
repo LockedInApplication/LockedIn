@@ -14,6 +14,11 @@ public struct DiscoveryProfileConfirmation: Identifiable, Equatable, Sendable {
 @MainActor @Observable public final class DiscoveryProfileStore {
     public private(set) var access: DiscoveryProfileAccess?
     public private(set) var profile: OwnDiscoveryProfile?
+    private var approvedPhotoRevision: Int?
+    public var needsPhotoReview: Bool {
+        guard let profile, profile.requiresWebPhotoReview else { return false }
+        return approvedPhotoRevision != profile.revision
+    }
     public private(set) var confirmation: DiscoveryProfileConfirmation?
     public private(set) var issue: LockedInError?
     public private(set) var notice: String?
@@ -23,6 +28,15 @@ public struct DiscoveryProfileConfirmation: Identifiable, Equatable, Sendable {
 
     private let service: any DiscoveryProfileService
     private let ownerID: String
+    public var preferencesClient: DiscoveryPreferencesClient? {
+        guard isValid, let api = service as? LockedInAPI else { return nil }
+        return DiscoveryPreferencesClient(api: api, ownerID: ownerID)
+    }
+
+    public func handlePreferencesFailure(_ error: any Error) async {
+        guard let failure = error as? LockedInError, failure.endsSession else { return }
+        await accept(failure, visit: currentVisit)
+    }
     private let onSessionFailure: @MainActor (LockedInError) async -> Void
     @ObservationIgnored private var currentVisit = UUID()
     @ObservationIgnored private var isValid = true
@@ -41,6 +55,7 @@ public struct DiscoveryProfileConfirmation: Identifiable, Equatable, Sendable {
         confirmation = nil
         access = nil
         profile = nil
+        approvedPhotoRevision = nil
         notice = nil
         issue = nil
     }
@@ -65,6 +80,22 @@ public struct DiscoveryProfileConfirmation: Identifiable, Equatable, Sendable {
             guard current(visit) else { return }
             access = permissions
             profile = snapshot
+            approvedPhotoRevision = nil
+            if snapshot.requiresWebPhotoReview, let client = preferencesClient, let draft = snapshot.draft {
+                let ids = draft.photoIds ?? []
+                do {
+                    let photos = try await client.photos()
+                    guard current(visit) else { return }
+                    if photos.draftIds.map({ $0.uuidString.lowercased() }) == ids.map({ $0.lowercased() }),
+                       (ids.isEmpty || permissions.canManagePhotos), photos.approves(ids) {
+                        approvedPhotoRevision = snapshot.revision
+                    }
+                } catch {
+                    if let failure = error as? LockedInError, failure.endsSession {
+                        await accept(failure, visit: visit)
+                    }
+                }
+            }
         } catch {
             guard current(visit) else { return }
             // Do not show a previously loaded visibility state as current if we couldn't check it.
@@ -174,7 +205,7 @@ public struct DiscoveryProfileConfirmation: Identifiable, Equatable, Sendable {
         case .publish:
             // A new, unpaused publication should never quietly become visible when Lock In ends.
             access.canEdit && !profile.suspended && (!access.lockedIn || profile.paused) &&
-                profile.revision > 0 && profile.hasUnpublishedChanges && !profile.requiresWebPhotoReview &&
+                profile.revision > 0 && profile.hasUnpublishedChanges && !needsPhotoReview &&
                 profile.draft?.prepared(in: access) != nil
         case .pause:
             profile.published != nil && !profile.paused

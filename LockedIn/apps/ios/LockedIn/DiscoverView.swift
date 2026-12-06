@@ -1,13 +1,19 @@
 import LockedInKit
+import PhotosUI
 import SwiftUI
+import UIKit
 
-enum DiscoveryRoute: Hashable { case profile, visibility, candidate(UUID) }
+enum DiscoveryRoute: Hashable {
+    case profile, visibility, photos, candidate(UUID)
+    case preferences(DiscoveryPreferencePage, DiscoveryProfileAccess.Location? = nil)
+}
 
 struct DiscoverView: View {
     let store: DiscoveryProfileStore
     let browse: DiscoveryBrowseStore?
     let sample: Bool
     let active: Bool
+    let keepsSystemHandoff: Bool
     @Binding var path: [DiscoveryRoute]
     let onInbox: () -> Void
     let onBackToTogether: () -> Void
@@ -23,19 +29,29 @@ struct DiscoverView: View {
     var body: some View {
         NavigationStack(path: $path) {
             WorkspacePage {
-                LockedInWordmark()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Discover").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
-                    Text("Meet someone at your pace.").foregroundStyle(LockedInTheme.muted)
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Discover").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
+                        Text("Meet someone at your pace.").foregroundStyle(LockedInTheme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    if !sample, browse?.access?.canManageMatching == true {
+                        NavigationLink(value: DiscoveryRoute.preferences(.matching)) {
+                            Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+                                .background(LockedInTheme.blush, in: .rect(cornerRadius: 14))
+                        }
+                        .accessibilityLabel("Matching preferences")
+                    }
+                    if browse?.gate != .unpublished {
+                        NavigationLink(value: DiscoveryRoute.profile) {
+                            Image(systemName: "person.crop.circle").frame(width: 44, height: 44)
+                                .background(LockedInTheme.blush, in: .rect(cornerRadius: 14))
+                        }
+                        .accessibilityLabel("Open Discovery profile")
+                    }
                 }
                 if sample {
                     Text("Sample · Changes stay on this device.").font(.footnote).foregroundStyle(LockedInTheme.muted)
-                }
-                if browse?.gate != .unpublished {
-                    NavigationLink(value: DiscoveryRoute.profile) {
-                    Label("Open Discovery profile", systemImage: "person.crop.circle")
-                        .font(.headline).frame(minHeight: 44)
-                    }
                 }
                 if let browse, seesResults {
                     DiscoveryResults(store: browse, sample: sample, onInbox: onInbox, onTogether: onBackToTogether)
@@ -57,6 +73,18 @@ struct DiscoverView: View {
                             if path.last == route { path.removeLast() }
                         }
                     }
+                case .preferences(let page, let location):
+                    if let client = store.preferencesClient,
+                       (page == .location ? keepsSystemHandoff : active), path.last == route {
+                        DiscoveryPreferenceScreen(page: page, client: client, location: location,
+                                                  onFailure: store.handlePreferencesFailure) {
+                            if path.last == route { path.removeLast() }
+                        }
+                    }
+                case .photos:
+                    if keepsSystemHandoff, let client = store.preferencesClient {
+                        DiscoveryPhotosView(client: client, active: active, onFailure: store.handlePreferencesFailure)
+                    }
                 }
             }
         }
@@ -64,6 +92,14 @@ struct DiscoverView: View {
             guard !active else { return }
             store.hidePrivateContent()
             if case .candidate = path.last { path.removeLast() }
+            if case .preferences(let page, _) = path.last, page != .location || !keepsSystemHandoff { path.removeLast() }
+        }
+        .onChange(of: keepsSystemHandoff) { _, keep in
+            guard !keep else { return }
+            switch path.last {
+            case .photos, .preferences(.location, _): path.removeLast()
+            default: break
+            }
         }
         .onChange(of: path) { before, routes in
             if routes.isEmpty { store.hidePrivateContent() }
@@ -114,7 +150,6 @@ private struct DiscoveryProfileView: View {
                         visibility(access, profile: profile)
                         NavigationLink("Open Discovery profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
                     } else {
-                        visibility(access, profile: profile)
                         profileDetails(access, profile: profile)
                     }
                 } else if store.issue == nil {
@@ -126,6 +161,7 @@ private struct DiscoveryProfileView: View {
             }
         }
         .navigationTitle(visibilityOnly ? "Discovery visibility" : "Discovery profile")
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .refreshable { await store.load() }
@@ -162,23 +198,27 @@ private struct DiscoveryProfileView: View {
                 Button("Create your profile") { openSetupDraft(access, profile: profile) }
                     .buttonStyle(LockedInPrimary()).disabled(store.isBusy)
             } else if access.needsMatching {
-                Text("Your birthday and preferences won’t appear on your profile. Set them on the web, then return here to finish.")
+                Text("Your birthday and preferences won’t appear on your profile.")
                     .foregroundStyle(LockedInTheme.muted)
                 if !sample {
-                    DiscoveryWebLink("Set private preferences on the web", path: "/discover/matching")
-                    Button("Check saved preferences") { Task { await store.load() } }
-                        .frame(minHeight: 44).disabled(store.isBusy)
+                    NavigationLink("Set private preferences", value: DiscoveryRoute.preferences(.matching))
+                        .buttonStyle(LockedInPrimary()).disabled(store.isBusy)
                 }
                 Button("Edit private draft") { openSetupDraft(access, profile: profile) }
                     .frame(minHeight: 44).disabled(store.isBusy)
             } else {
                 Text("Check what eligible people will see before you publish. Your matching preferences stay private.")
                     .foregroundStyle(LockedInTheme.muted)
+                if !sample && (access.canManagePhotos || profile.requiresWebPhotoReview) {
+                    NavigationLink(value: DiscoveryRoute.photos) {
+                        Label("Manage profile photos", systemImage: "photo.on.rectangle")
+                    }.frame(minHeight: 44)
+                }
                 if let draft = profile.draft {
                     DiscoveryProfilePreview(title: "What others will see", fields: draft, access: access)
                 }
-                if profile.requiresWebPhotoReview {
-                    Text("Review your photo changes on the web before publishing.").foregroundStyle(LockedInTheme.muted)
+                if store.needsPhotoReview {
+                    Text("Check your photo status. Only approved photos can be published.").foregroundStyle(LockedInTheme.muted)
                 } else if access.lockedIn {
                     Text("Your draft stays private while you’re locked in.").foregroundStyle(LockedInTheme.muted)
                 } else if profile.draft?.prepared(in: access) == nil {
@@ -186,9 +226,6 @@ private struct DiscoveryProfileView: View {
                 } else {
                     Button("Review and publish") { store.begin(.publish) }
                         .buttonStyle(LockedInPrimary()).disabled(!store.canBegin(.publish))
-                }
-                if !sample && (access.canManagePhotos || profile.requiresWebPhotoReview) {
-                    DiscoveryWebLink("Manage profile photos on the web", path: "/discover/profile#discovery-photos-heading")
                 }
                 Button("Edit private draft") { openSetupDraft(access, profile: profile) }
                     .frame(minHeight: 44).disabled(store.isBusy)
@@ -222,7 +259,7 @@ private struct DiscoveryProfileView: View {
                 Text("People won’t find you in Discover. Existing connections may still see your published profile.")
                     .foregroundStyle(LockedInTheme.muted)
             } else if access.needsMatching || access.needsLocation {
-                Text("Your profile is published. Finish Discovery setup on the web to appear in people’s results.")
+                Text("Your profile is published. Finish Discovery setup to appear in people’s results.")
                     .foregroundStyle(LockedInTheme.muted)
             } else {
                 Text("Eligible people can find your published profile. Pausing won’t close your chats.")
@@ -247,8 +284,24 @@ private struct DiscoveryProfileView: View {
     }
 
     @ViewBuilder private func profileDetails(_ access: DiscoveryProfileAccess, profile: OwnDiscoveryProfile) -> some View {
-        if let published = profile.published { DiscoveryProfilePreview(title: "Published profile", fields: published, access: access) }
-        if access.canEdit && !profile.suspended {
+        if let published = profile.published {
+            HStack {
+                Label(visibilityStatus(access, profile: profile), systemImage: profile.paused || access.lockedIn ? "pause.circle" : "person.crop.circle")
+                    .font(LockedInTheme.text(14, relativeTo: .subheadline, strong: true))
+                    .foregroundStyle(LockedInTheme.accent)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(LockedInTheme.blush, in: .capsule)
+                Spacer(minLength: 0)
+            }
+            if access.canEdit && !profile.suspended {
+                Button { openSetupDraft(access, profile: profile) } label: {
+                    Label("Edit profile", systemImage: "pencil")
+                }.buttonStyle(LockedInPrimary()).disabled(store.isBusy)
+            }
+            DiscoveryProfilePreview(title: "Published profile", fields: published, access: access,
+                                    publishedPhotoClient: visible && !sample ? store.preferencesClient : nil)
+        }
+        if access.canEdit && !profile.suspended && (profile.published == nil || profile.hasUnpublishedChanges) {
             if let draft = profile.draft, profile.hasUnpublishedChanges {
                 DiscoveryProfilePreview(title: "Private draft", fields: draft, access: access)
             }
@@ -258,15 +311,16 @@ private struct DiscoveryProfileView: View {
                     Text("Start with a name and make it yours. You can save a draft without sharing it.")
                         .foregroundStyle(LockedInTheme.muted)
                 }
-                Button(profile.draft == nil && profile.published == nil ? "Set up your profile" : "Edit private draft") {
-                    store.clearIssue()
-                    editor = DiscoveryDraftForm(profile: profile, access: access)
+                if profile.published == nil {
+                    Button(profile.draft == nil ? "Set up your profile" : "Edit private draft") {
+                        openSetupDraft(access, profile: profile)
+                    }
+                    .font(.headline).frame(minHeight: 44)
+                    .disabled(store.isBusy)
                 }
-                .font(.headline).frame(minHeight: 44)
-                .disabled(store.isBusy)
                 if profile.hasUnpublishedChanges {
-                    if profile.requiresWebPhotoReview {
-                        Text("This draft has photo changes. Review them on the web before publishing.")
+                    if store.needsPhotoReview {
+                        Text("Check your photo status. Only approved photos can be published.")
                             .font(.footnote).foregroundStyle(LockedInTheme.muted)
                     } else if access.lockedIn && !profile.paused {
                         Text("You can save a private draft now and publish it when you’re no longer locked in.")
@@ -283,16 +337,310 @@ private struct DiscoveryProfileView: View {
             .lockedInCard()
         }
         if !sample {
+            VStack(alignment: .leading, spacing: 8) {
+            Text("Profile settings").font(LockedInTheme.title(23, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
             if access.canManagePhotos || profile.published?.photoIds?.isEmpty == false ||
                 profile.draft?.photoIds?.isEmpty == false || store.issue == .discoveryPhotosNeedReview {
-                DiscoveryWebLink("Manage profile photos on the web", path: "/discover/profile#discovery-photos-heading")
+                NavigationLink(value: DiscoveryRoute.photos) {
+                    Label("Manage profile photos", systemImage: "photo.on.rectangle")
+                }.frame(minHeight: 44)
             }
             if access.canManageMatching {
-                DiscoveryWebLink("Matching preferences on the web", path: "/discover/matching")
+                NavigationLink(value: DiscoveryRoute.preferences(.matching)) {
+                    Label("Matching preferences", systemImage: "slider.horizontal.3")
+                }.frame(minHeight: 44)
             }
             if access.needsLocation {
-                DiscoveryWebLink("Confirm your location on the web", path: "/discover")
+                NavigationLink("Confirm your location", value: DiscoveryRoute.preferences(.location, access.location)).frame(minHeight: 44)
             }
+            }.lockedInCard(surface: LockedInTheme.blush)
+        }
+        visibility(access, profile: profile)
+    }
+}
+
+private struct DiscoveryPhotosView: View {
+    let client: DiscoveryPreferencesClient
+    let active: Bool
+    let onFailure: (any Error) async -> Void
+    @State private var gallery: DiscoveryOwnPhotos?
+    @State private var profile: OwnDiscoveryProfile?
+    @State private var access: DiscoveryProfileAccess?
+    @State private var picked: PhotosPickerItem?
+    @State private var choosingPhoto = false
+    @State private var prepared: PreparedMemoryPhoto?
+    @State private var replacement: UUID?
+    @State private var requestID = UUID()
+    @State private var deleteID: UUID?
+    @State private var action: Task<Void, Never>?
+    @State private var issue: String?
+    @State private var notice: String?
+    @State private var mediaVersion = UUID()
+
+    private var canUpload: Bool { access?.canManagePhotos == true && profile?.suspended == false && profile?.draft != nil }
+
+    var body: some View {
+        WorkspacePage {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Profile photos").font(.system(.title2, design: .serif))
+                Text("Optional · up to 3. If you don’t publish a photo, people see your avatar.")
+                    .foregroundStyle(LockedInTheme.muted)
+                if let gallery, let profile {
+                    if canUpload {
+                        uploadControls(gallery)
+                    } else if profile.draft == nil {
+                        Text("Save a private profile draft before adding photos.")
+                    } else {
+                        Text("New uploads are unavailable right now.")
+                    }
+                    ForEach(gallery.items) { photo in
+                        row(photo, gallery: gallery, profile: profile)
+                    }
+                    if !gallery.items.isEmpty {
+                        Text("Replacing or removing a photo from your draft doesn’t change what people see until you publish. Delete now removes it immediately.")
+                            .font(.footnote).foregroundStyle(LockedInTheme.muted)
+                    }
+                } else if issue == nil { ProgressView("Loading profile photos…") }
+                if let notice { Text(notice).foregroundStyle(LockedInTheme.muted) }
+                if let issue { Text(issue).foregroundStyle(LockedInTheme.accent) }
+                Button("Refresh photo status") { run { try await load() } }
+                    .frame(minHeight: 44)
+            }
+            .disabled(action != nil)
+            .lockedInCard()
+        }
+        .navigationTitle("Discovery photos").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images, preferredItemEncoding: .current)
+        .task(id: active) {
+            guard active, gallery == nil else { return }
+            do { try await load() } catch { await display(error) }
+        }
+        .task(id: active ? picked : nil) {
+            guard active else { return }
+            prepared = nil
+            guard let picked else { return }
+            do {
+                guard let bytes = try await picked.loadTransferable(type: Data.self) else { throw LockedInError.invalidMemoryPhoto }
+                let photo = try await Task.detached(priority: .userInitiated) { try PreparedMemoryPhoto(data: bytes) }.value
+                try Task.checkCancellation()
+                prepared = photo
+                requestID = UUID()
+                issue = nil
+            } catch {
+                if !Task.isCancelled { issue = "Choose a still photo at least 80 pixels wide and tall." }
+            }
+        }
+        .onDisappear { action?.cancel(); picked = nil; prepared = nil }
+        .confirmationDialog("Delete this photo now?", isPresented: Binding(
+            get: { deleteID != nil }, set: { if !$0 { deleteID = nil } }
+        ), titleVisibility: .visible, presenting: deleteID) { id in
+            Button("Delete photo", role: .destructive) {
+                guard let revision = profile?.revision else { return }
+                let request = UUID()
+                run {
+                    _ = try await client.deletePhoto(id, revision: revision, requestID: request)
+                    try await load()
+                    notice = "Photo deleted."
+                }
+            }
+        } message: { _ in
+            Text("This removes the photo from your draft and Discover immediately. Restricted evidence may be retained if it was reported.")
+        }
+    }
+
+    private func uploadControls(_ gallery: DiscoveryOwnPhotos) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Cloudinary screens uploaded photos before they can be published.")
+                .font(.footnote).foregroundStyle(LockedInTheme.muted)
+            if !gallery.draftIds.isEmpty {
+                Picker("Photo slot", selection: $replacement) {
+                    Text("Add a new photo").tag(nil as UUID?)
+                    ForEach(Array(gallery.draftIds.enumerated()), id: \.element) { index, id in
+                        Text("Replace photo \(index + 1)").tag(Optional(id))
+                    }
+                }
+                .onChange(of: replacement) { picked = nil; prepared = nil }
+            }
+            Button { choosingPhoto = true } label: {
+                Label(replacement == nil ? "Choose photo" : "Choose replacement", systemImage: "photo.badge.plus")
+                    .frame(minHeight: 44)
+            }
+            .disabled(gallery.draftIds.count >= 3 && replacement == nil)
+            if let prepared, let image = UIImage(data: prepared.jpeg) {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
+                    .accessibilityLabel("Selected photo, not uploaded")
+                Button(replacement == nil ? "Upload photo" : "Upload replacement") {
+                    guard let revision = profile?.revision else { return }
+                    let replacing = replacement
+                    let request = requestID
+                    run {
+                        _ = try await client.uploadPhoto(prepared, requestID: request, revision: revision, replacing: replacing)
+                        try Task.checkCancellation()
+                        picked = nil; self.prepared = nil; replacement = nil
+                        try await load()
+                        notice = "Photo saved privately. Check its review status before publishing."
+                    }
+                }.buttonStyle(LockedInPrimary())
+                Button("Clear selection") { picked = nil; self.prepared = nil }
+            }
+        }
+    }
+
+    private func row(_ photo: DiscoveryOwnPhotos.Photo, gallery: DiscoveryOwnPhotos, profile: OwnDiscoveryProfile) -> some View {
+        let index = gallery.draftIds.firstIndex(of: photo.id)
+        let published = gallery.publishedIds.contains(photo.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(index.map { $0 == 0 ? "Main photo" : "Photo \($0 + 1)" } ?? (published ? "Only in your published profile" : "Saved photo")).font(.headline)
+            if photo.src != nil && photo.state != "REJECTED" {
+                DiscoveryOwnPhotoThumbnail(client: client, id: photo.id).id(mediaVersion)
+            }
+            Text(published && photo.state == "APPROVED" ? (profile.paused ? "Published · Discovery paused" : "Published on your profile") : photo.reason)
+                .foregroundStyle(LockedInTheme.muted)
+            if let index, access?.canEdit == true {
+                if canUpload {
+                    HStack {
+                        Button("Move earlier") { move(index, to: index - 1, gallery: gallery, profile: profile) }.disabled(index == 0)
+                        Button("Move later") { move(index, to: index + 1, gallery: gallery, profile: profile) }.disabled(index == gallery.draftIds.count - 1)
+                    }.frame(minHeight: 44)
+                }
+                Button("Remove from draft") { order(gallery.draftIds.filter { $0 != photo.id }, profile: profile) }.frame(minHeight: 44)
+            }
+            if photo.canAppeal || (canUpload && photo.state == "CHECK_FAILED") {
+                Button(photo.canAppeal ? "Appeal" : "Retry check") {
+                    run {
+                        try await client.requestPhotoReview(photo, appeal: photo.canAppeal, requestID: UUID())
+                        try await load()
+                    }
+                }.frame(minHeight: 44)
+            }
+            Button("Delete now", role: .destructive) { deleteID = photo.id }.frame(minHeight: 44)
+        }
+    }
+
+    private func move(_ index: Int, to next: Int, gallery: DiscoveryOwnPhotos, profile: OwnDiscoveryProfile) {
+        var ids = gallery.draftIds
+        guard ids.indices.contains(next) else { return }
+        ids.swapAt(index, next)
+        order(ids, profile: profile)
+    }
+
+    private func order(_ ids: [UUID], profile: OwnDiscoveryProfile) {
+        run {
+            _ = try await client.orderPhotos(ids, in: profile)
+            try await load()
+            notice = "Private photo changes saved. Publish to update Discover."
+        }
+    }
+
+    private func load() async throws {
+        async let photos = client.photos()
+        async let snapshot = client.profile()
+        async let permissions = client.access()
+        let (next, nextProfile, nextAccess) = try await (photos, snapshot, permissions)
+        try Task.checkCancellation()
+        guard next.draftIds.map({ $0.uuidString.lowercased() }) == (nextProfile.draft?.photoIds ?? []).map({ $0.lowercased() }),
+              next.publishedIds.map({ $0.uuidString.lowercased() }) == (nextProfile.published?.photoIds ?? []).map({ $0.lowercased() }) else {
+            throw LockedInError.discoveryProfileChanged
+        }
+        gallery = next; profile = nextProfile; access = nextAccess
+        mediaVersion = UUID()
+    }
+
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        guard action == nil else { return }
+        issue = nil; notice = nil
+        action = Task {
+            defer { action = nil }
+            do { try await work() } catch { await display(error) }
+        }
+    }
+
+    private func display(_ error: any Error) async {
+        guard !Task.isCancelled else { return }
+        issue = (error as? LockedInError)?.copy ?? "Couldn’t update your photos. Refresh photo status and try again."
+        await onFailure(error)
+    }
+}
+
+private struct DiscoveryPublishedGallery: View {
+    let client: DiscoveryPreferencesClient
+    let ids: [UUID]
+    @State private var selection = 0
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if ids.count == 1, let id = ids.first {
+                photo(id)
+            } else {
+                TabView(selection: $selection) {
+                    ForEach(ids.indices, id: \.self) { index in
+                        photo(ids[index]).tag(index)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(height: 320)
+                HStack {
+                    control("Previous photo", icon: "chevron.left", offset: -1)
+                    Spacer()
+                    Text("\(selection + 1) of \(ids.count)")
+                        .font(LockedInTheme.text(13, relativeTo: .footnote))
+                        .accessibilityLabel("Photo \(selection + 1) of \(ids.count)")
+                    Spacer()
+                    control("Next photo", icon: "chevron.right", offset: 1)
+                }
+            }
+        }
+    }
+
+    private func photo(_ id: UUID) -> some View {
+        DiscoveryOwnPhotoThumbnail(client: client, id: id, publishedPreview: true)
+            .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 320)
+            .background(LockedInTheme.blush, in: .rect(cornerRadius: 14))
+    }
+
+    private func control(_ label: String, icon: String, offset: Int) -> some View {
+        Button { selection += offset } label: {
+            Image(systemName: icon).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(!ids.indices.contains(selection + offset))
+    }
+}
+
+private struct DiscoveryOwnPhotoThumbnail: View {
+    let client: DiscoveryPreferencesClient
+    let id: UUID
+    var publishedPreview = false
+    @State private var image: UIImage?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: publishedPreview ? 420 : 220)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel(publishedPreview ? "Your published Discovery photo" : "Your Discovery photo")
+            } else if publishedPreview {
+                if failed {
+                    Button("Retry photo") { attempt += 1 }.frame(minHeight: 44)
+                } else {
+                    ProgressView("Loading photo…").frame(maxWidth: .infinity, minHeight: 100)
+                }
+            }
+        }
+        .task(id: attempt) {
+            failed = false
+            let bytes = try? await client.photoBytes(id)
+            guard !Task.isCancelled else { return }
+            image = bytes.flatMap { UIImage(data: $0) }
+            failed = image == nil
         }
     }
 }
@@ -318,6 +666,7 @@ private struct DiscoveryDraftSheet: View {
     @State private var interests: String
     @State private var languages: String
     @State private var height: String
+    @State private var heightInInches = false
     @State private var validate = false
 
     init(store: DiscoveryProfileStore, form: DiscoveryDraftForm) {
@@ -333,32 +682,66 @@ private struct DiscoveryDraftSheet: View {
     var body: some View {
         NavigationStack {
             WorkspacePage {
-                Text("This stays private until you publish it.").foregroundStyle(LockedInTheme.muted)
+                if form.profile.published == nil {
+                    Label(form.access.requiresMatchingSetup ? "Step 1 of 3" : "Step 1 of 2", systemImage: "circle.lefthalf.filled")
+                        .font(LockedInTheme.text(13, relativeTo: .footnote, strong: true))
+                        .foregroundStyle(LockedInTheme.accent)
+                    Text("Create your profile").font(LockedInTheme.title()).accessibilityAddTraits(.isHeader)
+                }
+                Label("Your draft stays private.", systemImage: "lock").foregroundStyle(LockedInTheme.muted)
                 VStack(alignment: .leading, spacing: 14) {
-                    TextField("Public name", text: $draft.publicName)
-                        .textContentType(.nickname)
-                    Picker("Avatar", selection: $draft.avatarPreset) {
-                        ForEach(DiscoveryProfileFields.Avatar.allCases, id: \.self) { avatar in
-                            Text(avatar.rawValue.capitalized).tag(avatar)
-                        }
+                    labeledField("Public name (required)") {
+                        TextField("Public name", text: $draft.publicName).textContentType(.nickname)
                     }
-                    TextField("Short introduction (optional)", text: $draft.bio, axis: .vertical).lineLimit(3...6)
-                    Picker("Looking for", selection: $draft.intention) {
-                        ForEach(DiscoveryProfileFields.Intention.allCases, id: \.self) { option in Text(option.label).tag(option) }
+                    labeledField("Short introduction (optional)") {
+                        TextField("Short introduction", text: $draft.bio, axis: .vertical).lineLimit(3...6)
                     }
-                    TextField("Interests, separated by commas", text: $interests)
-                    TextField("Communication pace (optional)", text: Binding(get: { draft.pace ?? "" }, set: { draft.pace = $0 }))
                     if form.access.worldwide {
-                        Text("People see Nearby, not your precise location.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                        Text("Confirm your location separately in Discover. Other people only see Nearby.")
+                            .font(.footnote).foregroundStyle(LockedInTheme.muted)
                     } else {
-                        Picker("Discovery city", selection: $draft.areaId) {
-                            Text("Choose a city").tag("")
-                            ForEach(form.access.allowedAreas) { area in Text(area.label).tag(area.id) }
+                        labeledField("Discovery city (required)") {
+                            Picker("Discovery city", selection: $draft.areaId) {
+                                Text("Select a supported city").tag("")
+                                ForEach(form.access.allowedAreas) { area in Text(area.label).tag(area.id) }
+                            }
                         }
                     }
                 }
                 .textFieldStyle(.roundedBorder).lockedInCard()
-                extras
+                DisclosureGroup("Optional profile details") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        labeledField("Avatar") {
+                            Picker("Avatar", selection: $draft.avatarPreset) {
+                                ForEach(DiscoveryProfileFields.Avatar.allCases, id: \.self) { avatar in
+                                    Text(avatar.rawValue.capitalized).tag(avatar)
+                                }
+                            }
+                        }
+                        labeledField("What are you looking for?") {
+                            Picker("What are you looking for?", selection: $draft.intention) {
+                                ForEach(DiscoveryProfileFields.Intention.allCases, id: \.self) { option in Text(option.label).tag(option) }
+                            }
+                        }
+                        labeledField("Interests") {
+                            TextField("Interests", text: $interests)
+                            Text("Up to five, separated by commas; 30 characters each.")
+                                .font(.footnote).foregroundStyle(LockedInTheme.muted)
+                        }
+                        labeledField("Communication pace (optional)") {
+                            TextField("Communication pace", text: Binding(get: { draft.pace ?? "" }, set: { draft.pace = $0 }))
+                        }
+                        extras
+                    }
+                    .padding(.top, 10)
+                    .textFieldStyle(.roundedBorder)
+                }
+                .lockedInCard()
+                if draft.publicName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("Enter a public name to continue.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                } else if draft.areaId.isEmpty {
+                    Text("Choose a Discovery city to continue.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                }
                 if validate && prepared == nil {
                     Text("Add a public name (up to 60 characters) and choose a city. Keep the introduction under 500 characters, other answers under 240, and use up to five different interests of 30 characters each.")
                         .font(.footnote).foregroundStyle(LockedInTheme.accent)
@@ -380,6 +763,13 @@ private struct DiscoveryDraftSheet: View {
             }
         }
         .interactiveDismissDisabled(store.isWriting)
+    }
+
+    private func labeledField<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.subheadline.weight(.semibold))
+            content()
+        }
     }
 
     private var extras: some View {
@@ -409,8 +799,31 @@ private struct DiscoveryDraftSheet: View {
                     }
                     .frame(minHeight: 44)
                 }
-                TextField("Height in cm (90–250)", text: $height).keyboardType(.numberPad)
-                TextField("Languages, separated by commas", text: $languages)
+                labeledField("Height units") {
+                    Picker("Height units", selection: $heightInInches) {
+                        Text("Centimeters").tag(false)
+                        Text("Feet and inches").tag(true)
+                    }
+                }
+                labeledField("Height") {
+                    Picker("Height", selection: Binding(get: {
+                        guard let cm = Int(height) else { return 0 }
+                        return heightInInches ? Int((Double(cm) / 2.54).rounded()) : cm
+                    }, set: { value in
+                        height = value == 0 ? "" : String(heightInInches
+                            ? min(250, max(90, Int((Double(value) * 2.54).rounded()))) : value)
+                    })) {
+                        Text("Don’t show").tag(0)
+                        ForEach(heightInInches ? 35...98 : 90...250, id: \.self) { value in
+                            Text(heightInInches ? "\(value / 12)′ \(value % 12)″" : "\(value) cm").tag(value)
+                        }
+                    }
+                }
+                labeledField("Languages") {
+                    TextField("Languages", text: $languages)
+                    Text("Up to five, separated by commas.").font(.footnote).foregroundStyle(LockedInTheme.muted)
+                }
+                labeledField("Pets") {
                 Picker("Pets", selection: Binding(get: { draft.about?.pets }, set: { value in
                     var about = draft.about ?? .init()
                     about.pets = value
@@ -419,6 +832,8 @@ private struct DiscoveryDraftSheet: View {
                     Text("Don’t show").tag(nil as DiscoveryProfileFields.About.Pets?)
                     ForEach(DiscoveryProfileFields.About.Pets.allCases, id: \.self) { pet in Text(pet.label).tag(Optional(pet)) }
                 }
+                }
+                labeledField("Family plans") {
                 Picker("Family plans", selection: Binding(get: { draft.about?.familyPlans }, set: { value in
                     var about = draft.about ?? .init()
                     about.familyPlans = value
@@ -426,6 +841,7 @@ private struct DiscoveryDraftSheet: View {
                 })) {
                     Text("Don’t show").tag(nil as DiscoveryProfileFields.About.FamilyPlans?)
                     ForEach(DiscoveryProfileFields.About.FamilyPlans.allCases, id: \.self) { option in Text(option.label).tag(Optional(option)) }
+                }
                 }
             }
             .padding(.top, 10).textFieldStyle(.roundedBorder)
@@ -460,15 +876,22 @@ struct DiscoveryProfilePreview: View {
     let title: String
     let fields: DiscoveryProfileFields
     let access: DiscoveryProfileAccess
+    var publishedPhotoClient: DiscoveryPreferencesClient? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(LockedInTheme.accent)
                 .accessibilityAddTraits(.isHeader)
             Label(fields.publicName, systemImage: avatarSymbol)
-                .font(.system(.title2, design: .serif))
+                .font(LockedInTheme.title(24, relativeTo: .title2))
             Text(fields.intention.label).foregroundStyle(LockedInTheme.muted)
             if let city = access.label(for: fields.areaId) { Text(city).foregroundStyle(LockedInTheme.muted) }
+            if let publishedPhotoClient {
+                let ids = (fields.photoIds ?? []).compactMap { UUID(uuidString: $0) }
+                if !ids.isEmpty {
+                    DiscoveryPublishedGallery(client: publishedPhotoClient, ids: ids).id(ids)
+                }
+            }
             if !fields.bio.isEmpty { Text(fields.bio) }
             if !fields.interests.isEmpty { Text("Interests: \(fields.interests.joined(separator: ", "))") }
             if let pace = fields.pace, !pace.isEmpty { Text("Communication pace: \(pace)") }
@@ -482,8 +905,8 @@ struct DiscoveryProfilePreview: View {
                     Text(prompt.answer)
                 }
             }
-            if let count = fields.photoIds?.count, count > 0 {
-                Text("\(count) \(count == 1 ? "photo" : "photos") · Managed on the web")
+            if publishedPhotoClient == nil, let count = fields.photoIds?.count, count > 0 {
+                Text("\(count) \(count == 1 ? "photo" : "photos")")
                     .font(.footnote).foregroundStyle(LockedInTheme.muted)
             }
         }

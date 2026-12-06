@@ -236,7 +236,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = LittlePalWidgets/Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = Q3UK9788G4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LittlePalWidgets/Info.plist;
@@ -255,7 +255,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = LittlePalWidgets/Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = Q3UK9788G4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LittlePalWidgets/Info.plist;
@@ -305,7 +305,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = LittlePalWidgets/Shared.entitlements;
 				INFOPLIST_FILE = LockedIn/WidgetLinks.plist;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = Q3UK9788G4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -331,7 +331,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = LittlePalWidgets/Shared.entitlements;
 				INFOPLIST_FILE = LockedIn/WidgetLinks.plist;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = Q3UK9788G4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = LockedIn;

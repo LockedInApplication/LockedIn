@@ -22,6 +22,7 @@ struct TogetherView: View {
     @Bindable var store: LockedInStore
     let visible: Bool
     let onInbox: () -> Void
+    let onDiscover: () -> Void
     let onMessage: (InboxThread) -> Void
     let onChatSafety: (InboxThread) -> Void
     let onDiscoveryVisibility: (() -> Void)?
@@ -242,29 +243,49 @@ struct TogetherView: View {
                 spaceDestinations(relationshipID: pair.id)
             } else {
                 if store.leftTogether, store.overview?.relationship == nil { leftTogetherCard }
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("A space for two.")
-                        .font(.system(.largeTitle, design: .serif))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(store.error?.copy ?? "Together opens when you both choose to lock in.")
-                        .foregroundStyle(LockedInTheme.muted)
-                    if store.canInvite {
-                        Button("Invite someone you know") { store.beginInvite() }
-                            .buttonStyle(LockedInPrimary())
-                            .disabled(store.isBusy)
-                    }
-                    Button("Open Inbox", action: onInbox)
-                        .frame(minHeight: 44, alignment: .leading)
-                    if !store.isSample {
-                        Link("Open Together on the web", destination: LockedInSite.page("/journey"))
-                            .frame(minHeight: 44, alignment: .leading)
-                    }
-                    if store.error != nil { refreshButton }
-                }
-                .lockedInCard()
+                togetherWelcome
             }
         }
         .refreshable { await store.refresh() }
+    }
+
+    private var togetherWelcome: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("TOGETHER")
+                .font(.caption.weight(.bold)).tracking(3)
+                .foregroundStyle(LockedInTheme.accent)
+            Text("Make time for \(Text("someone.").italic())")
+                .font(.system(.largeTitle, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            Text("Start with a chat. When you both choose to lock in, you’ll have a private place to talk and make plans.")
+                .foregroundStyle(LockedInTheme.muted)
+            Image("TogetherWelcomeCoffees")
+                .resizable()
+                .scaledToFit()
+                .clipShape(.rect(cornerRadius: 14))
+                .accessibilityLabel("Two coffees on a café table, one with a heart in the foam")
+            if store.canInvite {
+                Button("Invite someone you know") { store.beginInvite() }
+                    .buttonStyle(LockedInPrimary())
+                    .disabled(store.isBusy)
+                Button("Open Inbox", action: onInbox).frame(minHeight: 44, alignment: .leading)
+            } else {
+                Button("Open Inbox", action: onInbox).buttonStyle(LockedInPrimary())
+            }
+            DisclosureGroup("How locking in works") {
+                Text("Start in Inbox. Each person chooses Lock In separately. Together opens only after you both agree.")
+                    .foregroundStyle(LockedInTheme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            Button("Meet someone new", action: onDiscover).frame(minHeight: 44, alignment: .leading)
+            if let error = store.error {
+                Text(error.copy).foregroundStyle(LockedInTheme.muted)
+                refreshButton
+            }
+        }
+        .lockedInCard()
     }
 
     private var leftTogetherCard: some View {

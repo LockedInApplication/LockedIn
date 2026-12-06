@@ -337,7 +337,7 @@ private struct WorkspaceTabs: View {
             }
             .tabItem { Label("Inbox", systemImage: "envelope") }.tag(Tab.inbox)
             TogetherView(store: store, visible: tab == .together && phase == .active && !covered,
-                         onInbox: openInbox, onMessage: { thread in
+                         onInbox: openInbox, onDiscover: { tab = .discover }, onMessage: { thread in
                 safetyTarget = nil
                 store.inbox?.open(thread)
                 tab = .inbox

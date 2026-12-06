@@ -102,6 +102,10 @@ function DiscoveryBrowse(){
   </section>;
   if(own.error)return <section role="alert"><p>{own.error}</p><button onClick={own.retry}>Try again</button></section>;
   if(!own.value)return <p role="status">Loading your profile…</p>;
+  if(!own.value.published&&!own.value.paused&&!own.value.suspended&&(me.canManageProfile??me.canDiscover))return <section className={styles.card}>
+    <h1>Set up Discover</h1><p>Create a private draft, choose who you’re open to meeting, and publish when you’re ready.</p>
+    <div className={styles.actions}><button className={styles.primary} onClick={()=>void leave("/discover/profile")}>{own.value.draft?"Continue setup":"Set up your profile"}</button><button onClick={()=>void leave("/connections")}>Go to Inbox</button></div>
+  </section>;
   if(matchingOpen)return <><h1>Discovery matching</h1><DiscoveryMatchPreferences onCancel={()=>setShowMatching(false)} onSaved={value=>{setShowMatching(false);restart();setSearchVersion(version=>version+1);setConfirmation(value.settings?"Matching preferences saved.":"");}}/></>;
   if(setupRequired&&!own.value.paused&&!own.value.suspended)return <section className={styles.card}><p className={styles.eyebrow}>Private matching</p><h1>Meet people who are open to meeting you.</h1><p>Set who you’re open to meeting. We’ll only show people when your preferences fit both ways.</p><div className={styles.actions}><button className={styles.primary} onClick={()=>setShowMatching(true)}>Set up matching</button><button onClick={()=>void leave("/connections")}>Go to Inbox</button></div></section>;
   if(location&&!setupRequired&&own.value.published&&!own.value.suspended&&(!searchArea||own.value.paused)&&(worldwide||own.value.published.areaId!==worldwideDiscoveryArea)){

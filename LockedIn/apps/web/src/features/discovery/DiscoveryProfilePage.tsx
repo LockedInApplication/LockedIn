@@ -15,6 +15,8 @@ function ProfileEditor(){
   const {userId,me,setDirty,dirty,setBusy,busy}=useDiscovery(),[notice,setNotice]=useState(""),[editing,setEditing]=useState(false),[manageMatching,setManageMatching]=useState(false);
   const load=useCallback((signal:AbortSignal)=>discoveryRequest<OwnDiscoveryProfile>(userId,"/api/discovery/profile",{signal}),[userId]);
   const own=useDiscoveryResource(userId,"profile",load);
+  const [backStep,setBackStep]=useState<"draft"|"matching"|null>(null);
+  const setupHeading=useRef<HTMLHeadingElement>(null);
   const visibilityControls=useRef<HTMLDivElement>(null);
   const hasProfile=!!own.value;
   useEffect(()=>{
@@ -33,6 +35,31 @@ function ProfileEditor(){
   const previewArea=me.location?.required?me.location.areaId:published?.areaId;
   const worldwide=me.location?.mode==="worldwide";
   const needsLocation=me.location?.required&&!(worldwide?me.location.expiresAt:previewArea);
+  const guided=!!own.value&&canManage&&!published&&!own.value.suspended&&!own.value.paused;
+  const needsMatching=!!me.matching&&!me.matching.complete;
+  const step=!own.value?.draft||backStep==="draft"?"draft":needsMatching||backStep==="matching"?"matching":"review";
+  useEffect(()=>{
+    if(guided)setupHeading.current?.focus();
+  },[guided,step]);
+  if(guided&&own.value){
+    const stepNumber=step==="draft"?1:step==="matching"?2:me.matching?3:2;
+    const total=me.matching?3:2;
+    const title=step==="draft"?"Create your profile":step==="matching"?"Set private preferences":"Preview and publish";
+    return <>
+      <p className={styles.eyebrow}>Discover setup · Step {stepNumber} of {total}</p>
+      <h1 ref={setupHeading} tabIndex={-1}>{title}</h1>
+      {step==="matching"?<>
+        <p>Your birthday and preferences won’t appear on your profile.</p>
+        <DiscoveryMatchPreferences onSaved={value=>{if(value.settings)setBackStep(null);}}/>
+      </>:<>
+        {step==="review"?<DiscoveryPhotoEditor profile={own.value} install={own.install}/>:null}
+        <DiscoveryProfileEditor key={`${step}:${own.value.revision}:${worldwide}`} mode={step}
+          initial={own.value} areas={me.areas} onDirty={setDirty} onSave={async draft=>{await save(draft);setBackStep(null);}}
+          onPublish={publish} externallyBusy={busy} localDiscovery={me.location?.required} worldwideDiscovery={worldwide}/>
+      </>}
+      {step!=="draft"?<div className={styles.actions}><button type="button" disabled={busy||dirty} onClick={()=>setBackStep(step==="review"&&me.matching?"matching":"draft")}>Back</button></div>:null}
+    </>;
+  }
   if(manageMatching)return <><h1>Discovery matching</h1><DiscoveryMatchPreferences onCancel={()=>setManageMatching(false)} onSaved={value=>{setManageMatching(false);setNotice(value.settings?"Matching preferences saved.":"Matching setup removed. Existing chats are unchanged.");}}/></>;
   return <><h1>{viewing?"My Discovery profile":"Edit Discovery profile"}</h1>{notice?<p role="status" className={styles.notice}>{notice}</p>:null}{own.error?<p role="alert">{own.error}<button onClick={own.retry}>Try again</button></p>:null}{!own.value&&!own.error?<p role="status">Loading your profile…</p>:null}{own.value?<>
     <div className={styles.actions}>

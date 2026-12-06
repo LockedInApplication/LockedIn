@@ -36,4 +36,28 @@
 .copy strong { font-size: .95rem; line-height: 1.25; }
 .copy small { color: var(--member-muted, var(--brand-muted)); font-size: .8rem; line-height: 1.35; }
 .chevron { padding-inline: .22rem; color: var(--love-wine); font-size: 1.25rem; }
+.navigation[data-layout="home"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .7rem;
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    gap: .45rem;
+    min-block-size: 6.25rem;
+    padding: .65rem .4rem;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    background: var(--connection-lilac, var(--love-blush));
+    color: var(--action);
+    text-align: center;
+    &:hover { border-color: var(--brand-outline); }
+  }
+  .icon { background: transparent; }
+  .icon svg { inline-size: 24px; block-size: 24px; }
+  .copy small, .chevron { display: none; }
+}
+@media (max-width: 560px) {
+  .navigation[data-layout="home"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (prefers-reduced-motion: reduce) { .row { transition: none; } }

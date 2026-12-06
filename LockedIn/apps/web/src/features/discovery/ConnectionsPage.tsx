@@ -7,10 +7,15 @@ import { useDiscoveryResource } from "./use-discovery-resource";
 import type { PublicDiscoveryProfile } from "./discovery.types";
 import StarterInvitation from "./StarterInvitation";
 import InboxList from "./InboxList";
+import { selectedInboxThread } from "./discovery-navigation";
 
 export default function ConnectionsPage() {
   const query = useSearchParams();
-  return <DiscoveryShell key={query.toString()}>{query.get("profile") ? <InvitationComposer profileId={query.get("profile")!}/> : <InboxList compose={query.get("compose") === "invite"}/>}</DiscoveryShell>;
+  const profile = query.get("profile"), compose = query.get("compose") === "invite";
+  const thread = selectedInboxThread(query);
+  return <DiscoveryShell key={profile ? `profile:${profile}` : compose ? "invite" : "inbox"} wideInbox={!profile && !compose}>
+    {profile ? <InvitationComposer profileId={profile}/> : <InboxList compose={compose} thread={thread}/>}
+  </DiscoveryShell>;
 }
 
 function InvitationComposer({ profileId }: { profileId: string }) {

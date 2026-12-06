@@ -21,13 +21,15 @@ function contrast(a: string, b: string) {
 const css = compile(fileURLToPath(new URL("./_globals.scss", import.meta.url))).css;
 const home = compile(fileURLToPath(new URL("../app/page.module.scss", import.meta.url))).css;
 const member = compile(fileURLToPath(new URL("../features/journey/workspace-header.module.scss", import.meta.url))).css;
+const defaultMember = member.match(/\.frame\s*\{[^}]*\}/)?.[0] ?? "";
+const lilacMember = member.match(/\.frame\.lilac\s*\{[^}]*\}/)?.[0] ?? "";
 
 it("shares warm paper for page backgrounds and raises signed-in cards on lighter letter paper", () => {
   expect(tokenColor(css, "paper")).toBe("#fbf4ee");
   expect(tokenColor(css, "cream")).toBe(tokenColor(css, "love-paper"));
   expect(tokenColor(home + css, "home-frost")).toBe(tokenColor(css, "love-paper"));
-  expect(tokenColor(member + css, "member-surface")).toBe("#fffaf6");
-  expect(tokenColor(member + css, "paper")).toBe(tokenColor(css, "love-letter"));
+  expect(tokenColor(defaultMember + css, "member-surface")).toBe("#fffaf6");
+  expect(tokenColor(defaultMember + css, "paper")).toBe(tokenColor(css, "love-letter"));
   expect(tokenColor(home + css, "home-ink")).not.toBe("#ffffff");
 });
 
@@ -50,14 +52,24 @@ it("shares warm secondary text and hairlines while preserving neutral outlines",
   for (const [stylesheet, name, shared] of [
     [home, "home-muted", "brand-muted"],
     [home, "home-rule", "brand-rule"],
-    [member, "member-muted", "brand-muted"],
-    [member, "member-divider", "brand-rule"],
+    [defaultMember, "member-muted", "brand-muted"],
+    [defaultMember, "member-divider", "brand-rule"],
     [css, "stone-100", "brand-rule"],
     [css, "stone-300", "brand-outline"],
     [css, "stone-500", "brand-muted"],
   ]) {
     expect(tokenColor(stylesheet + css, name)).toBe(tokenColor(css, shared));
   }
+});
+
+it("keeps the signed-in lilac palette readable on both message bubble colors", () => {
+  const rules = lilacMember + defaultMember + css;
+  expect(lilacMember).toContain('"LockedIn Manrope"');
+  expect(lilacMember).toContain('"LockedIn Fraunces"');
+  for (const surface of ["cream", "paper", "connection-lilac", "connection-peach"]) {
+    expect(contrast(tokenColor(rules, "ink"), tokenColor(rules, surface))).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(contrast(tokenColor(rules, "on-action"), tokenColor(rules, "action"))).toBeGreaterThanOrEqual(4.5);
 });
 
 it("meets normal-text contrast with muted copy on paper and ink or wine on blush", () => {

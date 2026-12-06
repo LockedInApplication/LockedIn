@@ -1,3 +1,23 @@
+@font-face {
+  font-family: "LockedIn Manrope";
+  src: url("/fonts/Manrope.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LockedIn Fraunces";
+  src: url("/fonts/fraunces-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LockedIn Fraunces";
+  src: url("/fonts/fraunces-latin-standard-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
 .frame {
   --member-surface: var(--love-letter);
   --member-divider: var(--brand-rule);
@@ -8,6 +28,41 @@
   --editorial-ink: var(--love-ink);
   --editorial-accent: var(--love-wine);
   --editorial-accent-hover: var(--love-wine-deep);
+}
+.frame.lilac {
+  --font-sans: "LockedIn Manrope", system-ui, sans-serif;
+  --font-serif: "LockedIn Fraunces", Georgia, serif;
+  --love-paper: #fcfaf7;
+  --love-letter: #fff;
+  --love-ink: #21192c;
+  --love-muted: #61556c;
+  --love-wine: #38284e;
+  --love-wine-deep: #281935;
+  --love-blush: #eee8fb;
+  --love-rule: #e3dce9;
+  --love-hover: #f2edf8;
+  --connection-peach: #f5d9cc;
+  --connection-lilac: #eee8fb;
+  --brand-canvas: var(--love-paper);
+  --brand-ink: var(--love-ink);
+  --brand-muted: var(--love-muted);
+  --brand-rule: var(--love-rule);
+  --brand-outline: #a297ad;
+  --brand-action-hover: var(--love-wine-deep);
+  --ink: var(--love-ink);
+  --action: var(--love-wine);
+  --on-action: #fff;
+  --focus-ring: var(--action);
+  --plum: var(--action);
+  --stone-300: var(--brand-outline);
+  --stone-500: var(--love-muted);
+  --accent: var(--love-wine);
+  --love-letter-shadow: 0 8px 24px -18px #38284e55;
+  font-family: var(--font-sans);
+  background: var(--cream);
+  color: var(--ink);
+
+  .tabs a[aria-current] { background: var(--connection-lilac); color: var(--action); }
 }
 .frame.editorial {
   --editorial-gutter: clamp(1rem, 8.9vw, 8rem);

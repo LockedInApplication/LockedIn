@@ -4,14 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { TogetherMemories } from "@/features/memories/use-together-memories";
+import { MemoryThumbnail } from "@/features/memories/MemoryEnvelopes";
+import { memoryPath } from "@/features/memories/memory-api";
+import { memoryNoteHref } from "@/features/memories/memory-note-preview";
 import ProfileAvatar from "@/features/profile/ProfileAvatar";
 import type { SimplePlan } from "@/features/roadmap/roadmap.types";
 import { daysTogether, getTogetherNextUp, shouldCelebrateLockIn, togetherPlanHref } from "../together-home";
-import { manageTogetherHref, ourWeekHref } from "../journey.navigation";
+import { manageTogetherHref, ourWeekDetailHref, ourWeekHref } from "../journey.navigation";
 import type { JourneyOverview } from "../journey.types";
 import TogetherChatActions from "./TogetherChatActions";
 import TogetherLetter, { type LetterControls } from "./TogetherLetter";
 import WorkspaceNav from "./WorkspaceNav";
+import { useOurWeek } from "./OurWeekTogether";
 import photo from "../../../../public/together/two-coffees.webp";
 import styles from "./together-home.module.scss";
 
@@ -133,8 +137,8 @@ export function TogetherHomeHeading({ user, userId, partner, locked, lockedAt, n
       <ProfileAvatar name={partner.name} preset={partner.avatarPreset} />
     </div>
     <div className={styles.pairTitle}>
-      <p className={styles.eyebrow}>Together</p>
       <h1 id="together-pair">You <em>&amp;</em> {partner.name}</h1>
+      {locked ? <p className={styles.privacyLine}>Only the two of you</p> : null}
       {locked ? <p className={styles.locked} role="status">{days === null || !lockedAt ? "Locked in together."
         : days === 0 ? "You both chose to lock in today."
         : <>Locked in since <time dateTime={lockedAt}>{lockDate.format(new Date(lockedAt))}</time>{" · "}<strong>{days} {days === 1 ? "day" : "days"}</strong></>}</p> : null}
@@ -153,12 +157,14 @@ export function ManageTogetherLink({ onNavigate }: { onNavigate: (href: string) 
 
 type MemoryPreview = Pick<TogetherMemories, "gallery" | "error">;
 
-export function QuietTogetherHome({ overview, memories, letter, onNavigate, confirmLeave, children }: {
+export function QuietTogetherHome({ overview, memories, letter, onNavigate, confirmLeave, revision, onExpired, children }: {
   overview: JourneyOverview;
   memories: MemoryPreview;
   letter: LetterControls;
   onNavigate: (href: string) => void;
   confirmLeave: () => boolean;
+  revision: number;
+  onExpired: () => void;
   children?: ReactNode;
 }) {
   const [now] = useState(Date.now);
@@ -176,23 +182,37 @@ export function QuietTogetherHome({ overview, memories, letter, onNavigate, conf
     {lockedTogether ? <TogetherLetter {...letter} partnerName={relationship.partner.name} gallery={memories.gallery} now={now} onNavigate={onNavigate}
       firstNote={{ key: `lockedin:first-note:${overview.user.id}:${relationship.id}`,
         recent: !!relationship.mutuallyLockedInAt && Math.abs(now - Date.parse(relationship.mutuallyLockedInAt)) < 86_400_000 }} /> : null}
+    <WorkspaceNav section="home" lockedTogether={lockedTogether} onNavigate={onNavigate} />
+    {lockedTogether ? <TogetherWeekPreview key={relationship.id} relationshipId={relationship.id} userId={overview.user.id}
+      revision={revision} onNavigate={onNavigate} onExpired={onExpired}/> : null}
     {chatId ? <TogetherChatActions conversationId={chatId} partnerName={relationship.partner.name} confirmLeave={confirmLeave} /> : null}
     {nextUp?.kind === "check-in" ? <NextUpLink label="Your turn" href={nextUp.href} title={nextUp.title} detail={nextUp.detail} onOpen={onNavigate} />
       : nextUp?.kind === "plan" ? <TogetherPlan plan={nextUp.plan} onOpen={onNavigate} /> : null}
-    <WorkspaceNav section="home" lockedTogether={lockedTogether} onNavigate={onNavigate} />
-    {lockedTogether ? <Link className={styles.weekLink} href="/journey?view=little-pal" prefetch={false}
-      onNavigate={event => { event.preventDefault(); onNavigate("/journey?view=little-pal"); }}>
-      <span>Our Little Pal</span><span aria-hidden="true">›</span>
-    </Link> : null}
-    {lockedTogether ? <Link className={styles.weekLink} href={ourWeekHref} prefetch={false}
-      onNavigate={event => { event.preventDefault(); onNavigate(ourWeekHref); }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 6h14v14H5zM8 4v4m8-4v4M5 10h14m-10 5h6" />
-      </svg>
-      <span>Our Week Together</span><span aria-hidden="true">›</span>
-    </Link> : null}
     {children}
   </div>;
+}
+
+function TogetherWeekPreview({ relationshipId, userId, revision, onNavigate, onExpired }: {
+  relationshipId: string; userId: string; revision: number; onNavigate: (href: string) => void; onExpired: () => void;
+}) {
+  const { value, error } = useOurWeek({ relationshipId, userId, revision, onExpired });
+  const photos = error ? [] : value?.memories.slice(0, 2) ?? [];
+  return <section className={styles.weekPreview} aria-labelledby="together-week-heading">
+    <div className={styles.weekHeading}>
+      <h2 id="together-week-heading">Our Week Together</h2>
+      <Link className={styles.weekLink} href={ourWeekHref} prefetch={false}
+        onNavigate={event => { event.preventDefault(); onNavigate(ourWeekHref); }}>Open recap <span aria-hidden="true">›</span></Link>
+    </div>
+    {photos.length ? <ul className={styles.weekPhotos} role="list">{photos.map(photo => {
+      const href = ourWeekDetailHref(memoryNoteHref({ kind: "photo", photoId: photo.id }));
+      return <li key={photo.id}><Link className={styles.weekPhoto} href={href} prefetch={false}
+        onNavigate={event => { event.preventDefault(); onNavigate(href); }}>
+        <MemoryThumbnail className={styles.weekImage} base={memoryPath(relationshipId)} photo={photo}/>
+        <strong>{photo.title}</strong>
+      </Link></li>;
+    })}</ul> : error ? <p>Preview unavailable. You can still open the recap to try again.</p>
+      : value ? <p>No shared photos in this recap yet.</p> : <p role="status">Opening your recap…</p>}
+  </section>;
 }
 
 const planDay = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });

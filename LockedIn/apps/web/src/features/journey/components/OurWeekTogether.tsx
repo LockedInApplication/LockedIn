@@ -82,16 +82,9 @@ export function OurWeekHighlights({ recap, relationshipId, onNavigate }: {
   </>;
 }
 
-export default function OurWeekTogether({ relationshipId, userId, partnerName, revision, onNavigate, onExpired }: {
-  relationshipId: string;
-  userId: string;
-  partnerName: string;
-  revision: number;
-  onNavigate: (href: string) => void;
-  onExpired: () => void;
+export function useOurWeek({ relationshipId, userId, revision, onExpired }: {
+  relationshipId: string; userId: string; revision: number; onExpired: () => void;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const read = useCallback(async (signal: AbortSignal) => {
     try {
       return await journeyRequest<OurWeek>(`/api/journey/relationships/${encodeURIComponent(relationshipId)}/our-week`, {
@@ -102,7 +95,20 @@ export default function OurWeekTogether({ relationshipId, userId, partnerName, r
       throw error;
     }
   }, [relationshipId, userId, onExpired]);
-  const { value, error, retry } = useDiscoveryResource(userId, "our-week:" + relationshipId, read, revision);
+  return useDiscoveryResource(userId, "our-week:" + relationshipId, read, revision);
+}
+
+export default function OurWeekTogether({ relationshipId, userId, partnerName, revision, onNavigate, onExpired }: {
+  relationshipId: string;
+  userId: string;
+  partnerName: string;
+  revision: number;
+  onNavigate: (href: string) => void;
+  onExpired: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const { value, error, retry } = useOurWeek({ relationshipId, userId, revision, onExpired });
 
   return <section className={styles.recap} aria-labelledby="our-week-title">
     <header className={styles.heading}>

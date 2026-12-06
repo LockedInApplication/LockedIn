@@ -28,8 +28,9 @@ type Props = Pick<WorkspaceHeaderProps, "onNavigate" | "onSignOut" | "user"> & {
 export default function MemberChrome({ userId, user, className, invitationView, onNavigate, onSignOut, onOpenNotification, onActivity, onExpired, onStatusChange, onChatSync, onRoomSync, children }: Props) {
   const pathname = usePathname();
   const editorial = pathname === "/journey" || pathname === "/connections" || pathname === "/discover" || pathname === "/profile";
+  const lilac = pathname === "/journey" || pathname === "/connections" || pathname.startsWith("/messages/") || pathname.startsWith("/connections/");
   const notifications = useNotifications(userId, onActivity, onExpired, onStatusChange, onChatSync, onRoomSync);
-  return <div className={`${styles.frame} ${className ?? ""} ${editorial ? styles.editorial : ""}`}>
+  return <div className={`${styles.frame} ${className ?? ""} ${editorial ? styles.editorial : ""} ${lilac ? styles.lilac : ""}`}>
     <WorkspaceHeader user={user} active={activeMemberTab(pathname, invitationView)} editorial={editorial} onNavigate={onNavigate} onSignOut={onSignOut}
       unreadCount={notifications.unreadChatCount}
       notifications={<NotificationBell notifications={notifications} onOpen={onOpenNotification}/>}/>

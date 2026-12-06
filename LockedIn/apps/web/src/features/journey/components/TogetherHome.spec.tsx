@@ -27,6 +27,7 @@ const overview: JourneyOverview = {
 const emptyMemories = { gallery: { photos: [], envelopes: [] }, error: "" };
 const emptyNotes = { data: { yours: null, partner: null }, error: "", retry: () => {}, share: async () => {} };
 const letter = { busy: false, notes: emptyNotes, onBusy: () => {}, onDirty: () => {} };
+const recap = { revision: 0, onExpired: () => {} };
 
 it("prioritizes the right Inbox action and keeps Discover on the photo welcome", () => {
   const fresh = renderToStaticMarkup(<TogetherWelcome canInvite hasInboxActivity={false} />);
@@ -93,12 +94,13 @@ it("opens the main chat without a draft and has no separate prompt shortcut", ()
   expect(html).not.toContain("<form");
 });
 
-it("puts only Talk, Plans and Memories in the home navigation", () => {
+it("puts the four approved shortcuts in the home navigation", () => {
   const html = renderToStaticMarkup(<WorkspaceNav section="home" lockedTogether onNavigate={() => {}} />);
-  expect(html.match(/<a\b/g)).toHaveLength(3);
+  expect(html.match(/<a\b/g)).toHaveLength(4);
   expect(html).toContain('href="/journey?view=talk"');
   expect(html).toContain('href="/journey?view=roadmap"');
   expect(html).toContain('href="/journey?view=memories"');
+  expect(html).toContain('href="/journey?view=little-pal"');
   expect(html).not.toMatch(/view=(atlas|chapters|conversations|room-to-talk)/);
 });
 
@@ -115,25 +117,26 @@ it("keeps Memories and Room to Talk gated by the mutual lock-in", () => {
   const home = renderToStaticMarkup(<WorkspaceNav section="home" lockedTogether={false} onNavigate={() => {}} />);
   const talk = renderToStaticMarkup(<WorkspaceNav section="talk" lockedTogether={false} onNavigate={() => {}} />);
   expect(home).not.toContain("Memories");
+  expect(home).not.toContain("Our Little Pal");
   expect(talk).not.toContain("Room to Talk");
   expect(talk).toContain("Check-ins");
 });
 
-it("places the optional recap outside the three main sections and only offers it after mutual Lock In", () => {
-  const home = (locked: boolean) => renderToStaticMarkup(<QuietTogetherHome
+it("places the recap after the shortcuts and only offers it after mutual Lock In", () => {
+  const home = (locked: boolean) => renderToStaticMarkup(<QuietTogetherHome {...recap}
     overview={{ ...overview, relationship: { ...overview.relationship!, isMutuallyLockedIn: locked } }} memories={emptyMemories} letter={letter}
     onNavigate={() => {}} confirmLeave={() => true} />);
   const locked = home(true);
   expect(locked).toContain('href="/journey?view=our-week"');
-  expect(locked.indexOf("Your space")).toBeLessThan(locked.indexOf("Our Week Together"));
+  expect(locked.indexOf("Together sections")).toBeLessThan(locked.indexOf("Our Week Together"));
   expect(home(false)).not.toContain("Our Week Together");
 });
 
-it("shows the note, Message, and one timely item in order, with neither progress nor chat prompts on the page", () => {
+it("leads with the note and shortcuts while retaining the message link and next action", () => {
   const waitingOnMe = { ...session, bothRevealed: false, ownResponse: null };
   const gallery: Memories = { photos: [], envelopes: [{ id: "day-1", title: "Sunday", day: null, tone: "LINEN", coverPhotoId: null,
     captions: [{ yours: false, text: "Thanks for being there." }] }] };
-  const html = renderToStaticMarkup(<QuietTogetherHome overview={{ ...overview, session: waitingOnMe }} memories={{ gallery, error: "" }} letter={letter}
+  const html = renderToStaticMarkup(<QuietTogetherHome {...recap} overview={{ ...overview, session: waitingOnMe }} memories={{ gallery, error: "" }} letter={letter}
     onNavigate={() => {}} confirmLeave={() => true} />);
   expect(html.match(/data-next-up\b/g)).toHaveLength(1);
   expect(html).toContain('href="/journey?view=memories#memory-envelope/day-1"');
@@ -141,14 +144,14 @@ it("shows the note, Message, and one timely item in order, with neither progress
   expect(html).toContain("“Thanks for being there.”");
   expect(html.indexOf("A note from Maya")).toBeLessThan(html.indexOf("Message Maya"));
   expect(html.indexOf("Message Maya")).toBeLessThan(html.indexOf("Answer your private check-in"));
-  expect(html.indexOf("Answer your private check-in")).toBeLessThan(html.indexOf("Your space"));
+  expect(html.indexOf("Together sections")).toBeLessThan(html.indexOf("Answer your private check-in"));
   expect(html).toContain('href="/journey?view=check-ins#current-action"');
   expect(html).toContain('aria-label="Manage Together"');
   expect(html).not.toMatch(/Try a prompt|Shared progress|Try the café|Past check-ins/);
 });
 
 it("offers to write the first note only after a successful empty read in a locked space", () => {
-  const props = { onNavigate: () => {}, confirmLeave: () => true, letter };
+  const props = { ...recap, onNavigate: () => {}, confirmLeave: () => true, letter };
   const html = renderToStaticMarkup(<QuietTogetherHome {...props} overview={overview} memories={emptyMemories} />);
   expect(html).toContain("No notes yet.");
   expect(html).toContain("Leave Maya something to find the next time they open the app.");
@@ -165,7 +168,7 @@ it("shows a standalone incoming note in full above the sender’s own note or an
   const updatedAt = "2026-11-24T19:00:00Z";
   const gallery: Memories = { photos: [], envelopes: [{ id: "old", title: "Old", day: null, tone: "LINEN", coverPhotoId: null,
     captions: [{ yours: false, text: "Old memory caption" }] }] };
-  const props = { overview, memories: { gallery, error: "" }, onNavigate: () => {}, confirmLeave: () => true };
+  const props = { ...recap, overview, memories: { gallery, error: "" }, onNavigate: () => {}, confirmLeave: () => true };
   const yours = { text: "My own note", updatedAt };
   const html = renderToStaticMarkup(<QuietTogetherHome {...props} letter={{ ...letter,
     notes: { ...emptyNotes, data: { yours, partner: { text: "I loved our walk.", updatedAt } } },

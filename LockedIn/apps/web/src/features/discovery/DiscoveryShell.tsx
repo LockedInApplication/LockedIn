@@ -16,13 +16,13 @@ type DiscoveryContext={userId:string;emailVerified:boolean|null;me:DiscoveryMe;r
 const Context=createContext<DiscoveryContext|null>(null);
 export function useDiscovery(){const value=useContext(Context);if(!value)throw new Error("Discovery account context required");return value;}
 const loginPath=()=>`/login?returnTo=${encodeURIComponent(window.location.pathname+window.location.search+window.location.hash)}`;
-export default function DiscoveryShell({children}:{children:ReactNode}){
+export default function DiscoveryShell({children,wideInbox=false}:{children:ReactNode;wideInbox?:boolean}){
   const session=authClient.useSession(),router=useRouter(),path=usePathname();
   useEffect(()=>{if(!session.isPending&&!session.data?.user)router.replace(loginPath());},[session.isPending,session.data?.user,router,path]);
   if(session.isPending||!session.data?.user)return <main className={styles.main}><p role="status">Opening your space…</p></main>;
-  return <AccountShell key={session.data.user.id} userId={session.data.user.id} name={session.data.user.name||"Your account"}>{children}</AccountShell>;
+  return <AccountShell key={session.data.user.id} userId={session.data.user.id} name={session.data.user.name||"Your account"} wideInbox={wideInbox}>{children}</AccountShell>;
 }
-function AccountShell({userId,name,children}:{userId:string;name:string;children:ReactNode}){
+function AccountShell({userId,name,children,wideInbox}:{userId:string;name:string;children:ReactNode;wideInbox:boolean}){
   const path=usePathname(),router=useRouter(),[dirty,setDirtyState]=useState(false),[busy,setBusyState]=useState(false),[signOutError,setSignOutError]=useState("");
   const dirtyRef=useRef(false),busyRef=useRef(false);
   const [chatRevision,setChatRevision]=useState(0);
@@ -50,7 +50,7 @@ function AccountShell({userId,name,children}:{userId:string;name:string;children
   const signOut=async()=>{if(busy||!await navigation.confirmLeave())return;try{const result=await authClient.signOut();if(result.error)throw new Error("Could not sign out. Please try again.");router.replace("/login");}catch(error){navigation.resetApproval();setSignOutError(error instanceof Error?error.message:"Could not sign out.");}};
   return <MemberChrome className={styles.page} user={{name}} userId={userId} onSignOut={signOut} onNavigate={leave}
     onOpenNotification={item=>leave(notificationDestination(item))} onActivity={requestQuietRefresh} onStatusChange={requestQuietRefresh} onExpired={onExpired}>
-    <main className={styles.main}>
+    <main className={`${styles.main}${wideInbox ? ` ${styles.inboxMain}` : ""}`}>
       {signOutError?<p role="alert">{signOutError}</p>:null}
       {me.error?<section role="alert"><p>{me.error}</p><button onClick={me.retry}>Try again</button></section>:null}
       {!me.value&&!me.error?<p role="status">Loading your discovery access…</p>:null}

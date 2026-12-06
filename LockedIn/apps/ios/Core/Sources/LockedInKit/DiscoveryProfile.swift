@@ -33,6 +33,7 @@ public struct DiscoveryProfileAccess: Decodable, Equatable, Sendable {
     public var lockedIn: Bool { discoveryLockedIn == true }
     public var worldwide: Bool { location?.mode == "worldwide" }
     public var needsMatching: Bool { matching?.required == true && matching?.complete == false }
+    public var requiresMatchingSetup: Bool { matching?.required == true }
     public var canManageMatching: Bool { matching != nil || hasSavedMatchingSettings == true }
     public var canManagePhotos: Bool { photos?.enabled == true && photos?.configured == true }
     public var needsLocation: Bool {

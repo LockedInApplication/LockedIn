@@ -88,6 +88,7 @@ private struct DiscoveryProfileView: View {
     let visibilityOnly: Bool
     let onBackToTogether: () -> Void
     @State private var editor: DiscoveryDraftForm?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         WorkspacePage {
@@ -107,10 +108,13 @@ private struct DiscoveryProfileView: View {
                     .lockedInCard()
                 }
                 if let access = store.access, let profile = store.profile {
-                    visibility(access, profile: profile)
-                    if visibilityOnly {
+                    if !visibilityOnly && profile.published == nil && access.canEdit && !profile.suspended && !profile.paused {
+                        guidedSetup(access, profile: profile)
+                    } else if visibilityOnly {
+                        visibility(access, profile: profile)
                         NavigationLink("Open Discovery profile", value: DiscoveryRoute.profile).frame(minHeight: 44)
                     } else {
+                        visibility(access, profile: profile)
                         profileDetails(access, profile: profile)
                     }
                 } else if store.issue == nil {
@@ -126,6 +130,11 @@ private struct DiscoveryProfileView: View {
         .toolbar(.visible, for: .navigationBar)
         .refreshable { await store.load() }
         .task(id: visible) { if visible { await store.load() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && visible && editor == nil && store.confirmation == nil {
+                Task { await store.load() }
+            }
+        }
         .onChange(of: visible) { _, active in
             if !active { editor = nil; store.cancelConfirmation() }
         }
@@ -138,6 +147,59 @@ private struct DiscoveryProfileView: View {
                 .presentationDetents(confirmation.action == .publish ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private func guidedSetup(_ access: DiscoveryProfileAccess, profile: OwnDiscoveryProfile) -> some View {
+        let total = access.requiresMatchingSetup ? 3 : 2
+        let step = profile.draft == nil ? 1 : access.needsMatching ? 2 : total
+        let title = step == 1 ? "Create your profile" : access.needsMatching ? "Set private preferences" : "Preview and publish"
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Discover setup · Step \(step) of \(total)")
+                .font(.footnote.weight(.semibold)).foregroundStyle(LockedInTheme.accent)
+            Text(title).font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+            if profile.draft == nil {
+                Text("Your draft stays private.").foregroundStyle(LockedInTheme.muted)
+                Button("Create your profile") { openSetupDraft(access, profile: profile) }
+                    .buttonStyle(LockedInPrimary()).disabled(store.isBusy)
+            } else if access.needsMatching {
+                Text("Your birthday and preferences won’t appear on your profile. Set them on the web, then return here to finish.")
+                    .foregroundStyle(LockedInTheme.muted)
+                if !sample {
+                    DiscoveryWebLink("Set private preferences on the web", path: "/discover/matching")
+                    Button("Check saved preferences") { Task { await store.load() } }
+                        .frame(minHeight: 44).disabled(store.isBusy)
+                }
+                Button("Edit private draft") { openSetupDraft(access, profile: profile) }
+                    .frame(minHeight: 44).disabled(store.isBusy)
+            } else {
+                Text("Check what eligible people will see before you publish. Your matching preferences stay private.")
+                    .foregroundStyle(LockedInTheme.muted)
+                if let draft = profile.draft {
+                    DiscoveryProfilePreview(title: "What others will see", fields: draft, access: access)
+                }
+                if profile.requiresWebPhotoReview {
+                    Text("Review your photo changes on the web before publishing.").foregroundStyle(LockedInTheme.muted)
+                } else if access.lockedIn {
+                    Text("Your draft stays private while you’re locked in.").foregroundStyle(LockedInTheme.muted)
+                } else if profile.draft?.prepared(in: access) == nil {
+                    Text("Update your private draft before publishing.").foregroundStyle(LockedInTheme.muted)
+                } else {
+                    Button("Review and publish") { store.begin(.publish) }
+                        .buttonStyle(LockedInPrimary()).disabled(!store.canBegin(.publish))
+                }
+                if !sample && (access.canManagePhotos || profile.requiresWebPhotoReview) {
+                    DiscoveryWebLink("Manage profile photos on the web", path: "/discover/profile#discovery-photos-heading")
+                }
+                Button("Edit private draft") { openSetupDraft(access, profile: profile) }
+                    .frame(minHeight: 44).disabled(store.isBusy)
+            }
+        }
+        .lockedInCard()
+    }
+
+    private func openSetupDraft(_ access: DiscoveryProfileAccess, profile: OwnDiscoveryProfile) {
+        store.clearIssue()
+        editor = DiscoveryDraftForm(profile: profile, access: access)
     }
 
     private func visibility(_ access: DiscoveryProfileAccess, profile: OwnDiscoveryProfile) -> some View {
@@ -302,14 +364,14 @@ private struct DiscoveryDraftSheet: View {
                         .font(.footnote).foregroundStyle(LockedInTheme.accent)
                 }
                 if let issue = store.issue { Text(issue.copy).font(.footnote).foregroundStyle(LockedInTheme.accent) }
-                Button(store.isWriting ? "Saving…" : "Save private draft") {
+                Button(store.isWriting ? "Saving…" : form.profile.published == nil ? "Save draft and continue" : "Save private draft") {
                     validate = true
                     guard let prepared else { return }
                     Task { if await store.saveDraft(prepared, revision: form.profile.revision) { dismiss() } }
                 }
                 .buttonStyle(LockedInPrimary()).disabled(store.isBusy)
             }
-            .navigationTitle("Private draft")
+            .navigationTitle(form.profile.published == nil ? "Create your profile" : "Private draft")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

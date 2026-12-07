@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import styles from "@/app/journey/journey.module.scss";
-import { initials } from "@/features/journey/journey.utils";
 import AtlasLandmarkStage from "./AtlasLandmarkStage";
 import AtlasHistory from "./AtlasHistory";
 import type { AtlasWord } from "./atlas.types";
@@ -32,12 +31,13 @@ export default function AtlasView({
   const [selectedKey, setSelectedKey] = useState(initialWordKey ?? suggestedWord?.key ?? "support");
   const [targetClosed,setTargetClosed]=useState(false);
   const selectedWord = words.find((word) => word.key === selectedKey) ?? words[0];
-  const completedCount = words.filter((word) => word.versionCount > 0).length;
+  const nextWord = words.find((word) => word.key !== selectedWord?.key && !word.chapter && word.versionCount === 0);
 
   if (!selectedWord) return null;
 
   return (
     <section className={styles.atlasShell} aria-labelledby="atlas-title">
+      <div className={styles.atlasFieldGuideIntro}>
       <header className={styles.atlasHero}>
         <div>
           <span className={styles.atlasKicker}>UNDERSTAND EACH OTHER</span>
@@ -47,22 +47,11 @@ export default function AtlasView({
             answers, then write a meaning you both agree on.
           </p>
         </div>
-        <div className={styles.atlasCompass} aria-label={`${completedCount} of ${words.length} landmarks explored`}>
-          <span>✦</span>
-          <strong>{completedCount}/{words.length}</strong>
-          <small>shared landmarks</small>
-        </div>
       </header>
 
-      <div className={styles.atlasMap}>
+      <div className={styles.atlasMap} role="group" aria-label="Atlas landmarks">
         <svg className={styles.atlasTrail} viewBox="0 0 900 310" preserveAspectRatio="none" aria-hidden>
           <path d="M92 232 C215 52 330 56 443 166 C552 274 672 269 808 72" pathLength="100" />
-          <path
-            className={styles.atlasTrailProgress}
-            d="M92 232 C215 52 330 56 443 166 C552 274 672 269 808 72"
-            pathLength="100"
-            style={{ strokeDashoffset: 100 - (completedCount / Math.max(words.length, 1)) * 100 }}
-          />
         </svg>
         <div className={styles.atlasCloudOne} aria-hidden>☁</div>
         <div className={styles.atlasCloudTwo} aria-hidden>☁</div>
@@ -86,9 +75,7 @@ export default function AtlasView({
             </button>
           );
         })}
-        <div className={styles.atlasPairToken} aria-hidden>
-          <span>Y</span><span>{initials(partnerName)}</span>
-        </div>
+      </div>
       </div>
 
       <AtlasHistory word={selectedWord} />
@@ -104,6 +91,13 @@ export default function AtlasView({
         busy={busy}
         runAction={runAction}
       />
+      {selectedWord.key === "support" && selectedWord.chapter?.status === "SHARED" && nextWord ? (
+        <button type="button" className={styles.atlasExploreNext} onClick={() => setSelectedKey(nextWord.key)}>
+          <span className={styles.atlasStageLabel}>Explore next</span>
+          <strong>Explore {nextWord.title}</strong>
+          <span>{nextWord.mysteryPrompt}</span>
+        </button>
+      ) : null}
     </section>
   );
 }

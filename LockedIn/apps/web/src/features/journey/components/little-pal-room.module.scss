@@ -34,6 +34,7 @@
 .room :is(.primary, .noteAction):enabled:hover { filter: brightness(.95); }
 .panel, .dates > div, .room .dates > button { padding: 1rem; border: 1px solid var(--member-divider); border-radius: 1rem; overflow-wrap: anywhere; }
 .panel { display: grid; gap: .65rem; background: var(--paper); }
+.settingsPanel { scroll-margin-block-start: 5.5rem; }
 .panel form { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
 .panel label { display: grid; gap: .35rem; max-width: 100%; }
 .panel input { max-width: 100%; border: 1px solid var(--brand-outline); border-radius: .55rem; padding: .4rem; }

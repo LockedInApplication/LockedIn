@@ -73,6 +73,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   const [openedLetter, setOpenedLetter] = useState(false);
   const envelope = useRef<HTMLButtonElement>(null);
   const [settings, setSettings] = useState(false);
+  const settingsPanel = useRef<HTMLElement>(null);
   const [day, setDay] = useState("");
   const [greeting, setGreeting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,6 +101,12 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
     }
   }, [endpoint, ownerId, onExpired]);
   const { value, error, retry, install, cancel } = useDiscoveryResource<Space | null>(ownerId, endpoint, read);
+  useEffect(() => {
+    const panel = settingsPanel.current;
+    if (!settings || !panel) return;
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [settings]);
   useEffect(() => () => request.current?.abort(), [ownerId, endpoint]);
   useEffect(() => {
     if (busy || revoked) return;
@@ -181,7 +188,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
         <span>{value.proposal && !value.proposal.yours ? "Review start date" : value.startDay ? "Change start date" : "Set start date"}</span>
       </button></div>
     {value.proposal && !value.proposal.yours && !settings ? <button onClick={() => setSettings(true)}>Review your partner’s start date</button> : null}
-    {settings ? <section className={styles.panel} aria-label="Little Pal settings">
+    {settings ? <section ref={settingsPanel} tabIndex={-1} className={`${styles.panel} ${styles.settingsPanel}`} aria-label="Little Pal settings">
       <h2>Days Together</h2>
       {value.startDay ? <p>Confirmed start date: {startDateFormat(value.startDay)}.</p> : null}
       {value.proposal ? <p>{value.proposal.yours ? "Waiting for your partner to confirm " : "Your partner suggested "}

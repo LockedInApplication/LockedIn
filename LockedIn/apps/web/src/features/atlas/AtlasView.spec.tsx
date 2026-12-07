@@ -27,6 +27,17 @@ function render(value: AtlasWord) {
 }
 
 describe("completed Atlas chapters", () => {
+  it.each([
+    { key: "space", title: "Space", prompt: "When has time alone helped you feel closer?" },
+    { key: "quality-time", title: "Quality time", prompt: "When did an ordinary moment together feel special?" },
+  ])("gives $title a compact intro and one private prompt at a time", ({ key, title, prompt }) => {
+    const landmark = { ...word, key, title, versionCount: 0, previousDefinitions: [] };
+    expect(render({ ...landmark, chapter: null })).toContain("Start private reflection");
+    const reflection = render(landmark);
+    expect(reflection).toContain(prompt);
+    expect(reflection.match(/<textarea\b/g)).toHaveLength(1);
+  });
+
   it("introduces Atlas with the same name as the homepage preview", () => {
     expect(render(word)).toContain('<h1 id="atlas-title">The Atlas of Us</h1>');
   });

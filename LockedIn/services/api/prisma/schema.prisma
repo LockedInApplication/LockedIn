@@ -106,6 +106,7 @@ model User {
   invitesSent                RelationshipInvite[]        @relation("sentInvites")
   invitesReceived            RelationshipInvite[]        @relation("receivedInvites")
   relationshipMemberships    RelationshipMember[]
+  littlePalCushions           LittlePalCushion[]
   intentionSessionsCreated   IntentionSession[]          @relation("IntentionSessionCreator")
   intentionResponses         IntentionResponse[]
   proposedNextSteps          SharedNextStep[]            @relation("NextStepProposer")
@@ -275,6 +276,7 @@ model Relationship {
   togetherEnvelopes   TogetherEnvelope[]
   togetherHomeNotes   TogetherHomeNote[]
   littlePal           LittlePal?
+  littlePalCushions   LittlePalCushion[]
   roomTalkShelves     RoomTalkShelf[]
   roomTalkTopics      RoomTalkTopic[]
   roomTalkRemovedStarterShelves RoomTalkRemovedStarterShelf[]
@@ -304,6 +306,17 @@ model LittlePal {
   foxTreatsClassified Boolean     @default(false)
 
   relationship Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+}
+
+model LittlePalCushion {
+  relationshipId String
+  userId         String
+  expiresAt      DateTime
+  relationship   Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([relationshipId, userId])
+  @@index([userId])
 }
 
 model TogetherHomeNote {

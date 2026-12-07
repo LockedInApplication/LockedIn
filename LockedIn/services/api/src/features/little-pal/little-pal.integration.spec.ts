@@ -32,6 +32,26 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Our Little Pal in
     return { a, b, space: space.id };
   }
 
+  it("syncs cushions only between partners and honors leave and expiration", async () => {
+    const { a, b, space } = await pair();
+    const outsider = await createPerson();
+    const url = path(space) + "/cushions";
+    const cushion = (actor: Person, action?: "place" | "leave") => app.inject({
+      url, headers: headers(actor), ...(action ? { method: "POST" as const, payload: { action } } : {}),
+    });
+    expect((await cushion(a, "place")).statusCode).toBe(404);
+    await db.littlePal.create({ data: { relationshipId: space, name: "Pookie", species: "FOX" } });
+    expect((await cushion(outsider)).statusCode).toBe(404);
+    expect((await cushion(a, "place")).json()).toEqual({ yours: true, partner: false });
+    expect((await cushion(b)).json()).toEqual({ yours: false, partner: true });
+    expect((await cushion(b, "place")).json()).toEqual({ yours: true, partner: true });
+    expect((await cushion(a)).json()).toEqual({ yours: true, partner: true });
+    expect((await cushion(a, "leave")).json()).toEqual({ yours: false, partner: true });
+    await db.$executeRaw`UPDATE "LittlePalCushion" SET "expiresAt" = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE "relationshipId" = ${space}`;
+    expect((await cushion(a)).json()).toEqual({ yours: false, partner: false });
+    expect(await db.notification.count({ where: { relationshipId: space } })).toBe(0);
+  });
+
   it("shares one Connect Four match, refuses stale moves, and awards a spendable treat once", async () => {
     const { a, b, space } = await pair();
     const play = (actor: Person, payload: object) => app.inject({

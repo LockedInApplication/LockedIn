@@ -15,7 +15,7 @@ const actions = [
 type Action = typeof actions[number];
 
 export function atlasActionMessage(key: Action["key"], time: string, ritual: string, note: string) {
-  const first = key === "support" ? "Want to sit together in Little Pal?"
+  const first = key === "support" ? "Want to sit together? Open Together → Our Little Pal → Sit with me."
     : key === "space" ? (time.trim() ? `Can we pause and check back in? My suggestion: ${time.trim()}` : "")
     : (ritual.trim() ? `Want to do our thing together? ${ritual.trim()}` : "");
   return first ? [first, note.trim()].filter(Boolean).join("\n\n") : "";
@@ -72,7 +72,7 @@ function ActionComposer({ action, ownerId, conversationId, onNavigate }: {
   const locked = status === "sending" || status === "sent";
   return <>
     {action.key === "support" ? <div className={styles.atlasFieldActions}>
-      <button type="button" onClick={() => onNavigate(workspaceHref("little-pal"))}>Open Little Pal</button>
+      <button type="button" onClick={() => onNavigate(`${workspaceHref("little-pal")}&sit=1`)}>Open Little Pal</button>
     </div> : null}
     {!conversationId ? <p>Invitations are available when your Together chat is open.</p> : <form className={styles.atlasActionForm} onSubmit={async event => {
       event.preventDefault();

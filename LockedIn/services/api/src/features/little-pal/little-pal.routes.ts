@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAccountMutationIdentity } from "../../lib/account-mutation-http.js";
 import { requireUser, sendError } from "../../lib/journey-http.js";
 import { littlePalGame } from "./connect-four.service.js";
+import { littlePalCushions } from "./cushions.service.js";
 import { LittlePalChanged, LittlePalUnavailable, LittlePalUpdateRequired, readLittlePal, saveLittlePal } from "./little-pal.service.js";
 
 const base = "/api/journey/relationships/:relationshipId/little-pal";
@@ -30,7 +31,7 @@ const gameAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("drop"), revision: version, column: z.number().int().min(0).max(6) }),
 ]);
 
-function route(write: boolean, game = false) {
+function route(write: boolean, mode: "room" | "game" | "cushions" = "room") {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header("Cache-Control", "private, no-store");
     const actorId = write ? (await requireAccountMutationIdentity(request, reply, ownerHeader))?.userId
@@ -42,7 +43,13 @@ function route(write: boolean, game = false) {
     const space = params.safeParse(request.params);
     if (!space.success) return sendError(reply, 404, new LittlePalUnavailable().message);
     try {
-      if (game) {
+      if (mode === "cushions") {
+        if (!write) return await littlePalCushions(space.data.relationshipId, actorId);
+        const input = z.strictObject({ action: z.enum(["place", "leave"]) }).safeParse(request.body);
+        if (!input.success) return sendError(reply, 400, "Choose a cushion action and try again.");
+        return await littlePalCushions(space.data.relationshipId, actorId, input.data.action);
+      }
+      if (mode === "game") {
         if (!write) return await littlePalGame(space.data.relationshipId, actorId);
         const input = gameAction.safeParse(request.body);
         if (!input.success) return sendError(reply, 400, "Check the game action and try again.");
@@ -64,6 +71,8 @@ function route(write: boolean, game = false) {
 export async function registerLittlePalRoutes(server: FastifyInstance) {
   server.get(base, route(false));
   server.post(base, { bodyLimit: 1024 }, route(true));
-  server.get(base + "/connect-four", route(false, true));
-  server.post(base + "/connect-four", { bodyLimit: 1024 }, route(true, true));
+  server.get(base + "/connect-four", route(false, "game"));
+  server.post(base + "/connect-four", { bodyLimit: 1024 }, route(true, "game"));
+  server.get(base + "/cushions", route(false, "cushions"));
+  server.post(base + "/cushions", { bodyLimit: 1024 }, route(true, "cushions"));
 }

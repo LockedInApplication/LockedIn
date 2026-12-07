@@ -9,9 +9,11 @@ export const avatarChoices = [
 export default function ProfileAvatar({
   name,
   preset,
+  photoUrl,
 }: {
   name?: string | null;
   preset?: string;
+  photoUrl?: string;
 }) {
   const avatar = avatarChoices.find((item) => item.id === preset);
   const initials =
@@ -28,7 +30,10 @@ export default function ProfileAvatar({
       data-preset={avatar?.id ?? "initials"}
       aria-hidden="true"
     >
-      {avatar?.symbol || initials}
+      {photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photoUrl} alt="" />
+      ) : avatar?.symbol || initials}
     </span>
   );
 }

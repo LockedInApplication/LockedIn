@@ -8,6 +8,7 @@ import type { NotificationItem, UnreadChat } from "@/features/notifications/noti
 import { activeMemberTab } from "../member-navigation";
 import styles from "../workspace-header.module.scss";
 import WorkspaceHeader, { type WorkspaceHeaderProps } from "./WorkspaceHeader";
+import { AccountPhotoContext, useAccountPhoto } from "@/features/profile/use-account-photo";
 
 const InboxUnread = createContext<readonly UnreadChat[]>([]);
 export const useInboxUnread = () => useContext(InboxUnread);
@@ -30,10 +31,11 @@ export default function MemberChrome({ userId, user, className, invitationView, 
   const editorial = pathname === "/journey" || pathname === "/connections" || pathname === "/discover" || pathname.startsWith("/discover/") || pathname === "/profile" || pathname === "/your-space" || pathname === "/discovery/moderation";
   const lilac = editorial || pathname.startsWith("/messages/") || pathname.startsWith("/connections/");
   const notifications = useNotifications(userId, onActivity, onExpired, onStatusChange, onChatSync, onRoomSync);
-  return <div className={`${styles.frame} ${className ?? ""} ${editorial ? styles.editorial : ""} ${lilac ? styles.lilac : ""}`}>
+  const accountPhoto = useAccountPhoto(userId);
+  return <AccountPhotoContext.Provider value={accountPhoto}><div className={`${styles.frame} ${className ?? ""} ${editorial ? styles.editorial : ""} ${lilac ? styles.lilac : ""}`}>
     <WorkspaceHeader user={user} active={activeMemberTab(pathname, invitationView)} editorial={editorial} onNavigate={onNavigate} onSignOut={onSignOut}
       unreadCount={notifications.unreadChatCount}
       notifications={<NotificationBell notifications={notifications} onOpen={onOpenNotification}/>}/>
     <InboxUnread.Provider value={notifications.unreadChats}>{children}</InboxUnread.Provider>
-  </div>;
+  </div></AccountPhotoContext.Provider>;
 }

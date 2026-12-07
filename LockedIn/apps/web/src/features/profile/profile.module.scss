@@ -275,6 +275,7 @@
   color: #211930;
   font-size: 22px;
   font-weight: 700;
+  > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
   &[data-preset="sun"] {
     background: #ffdc76;
   }
@@ -288,6 +289,7 @@
     background: #b1d9a2;
   }
 }
+.accountPhotoControls { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .8rem; }
 .avatarChoices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2rem), 5.15rem));

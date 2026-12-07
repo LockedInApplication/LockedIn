@@ -78,15 +78,17 @@
   padding: clamp(1rem, 2.5vw, 1.5rem);
   border: 1px solid var(--member-divider);
   border-radius: 20px;
-  background: var(--connection-lilac, var(--love-blush));
+  background: var(--paper);
   scroll-margin-block-start: 84px;
 }
 .ownerVisibilityCopy { display: grid; gap: .3rem; min-width: 0; }
 .ownerVisibilityCopy p { color: var(--member-muted); font-size: .9rem; }
 .ownerVisibilityTitle { display: flex; gap: .4rem .55rem; align-items: center; flex-wrap: wrap; }
 .main .ownerVisibilityTitle h2 { margin: 0; font: 600 1.3rem/1.2 var(--font-serif); }
-.ownerVisibility .status[data-inactive] { color: var(--action); background: var(--paper); }
+.ownerVisibility .status[data-inactive] { color: var(--action); background: var(--connection-lilac, var(--love-blush)); }
 .ownerVisibilityActions { justify-content: flex-end; max-width: 20rem; }
+.main .ownerSettings { background: var(--connection-lilac, var(--love-blush)); margin-block: 1.1rem; }
+.main .ownerSettings h2 { margin: 0 0 .65rem; font: 600 1.3rem/1.2 var(--font-serif); }
 .ownerPreviewPanel > .eyebrow { text-align: start; }
 .peopleList .list { display: grid; gap: .4rem; border: 0; }
 .peopleList .list li { min-width: 0; border: 0; }

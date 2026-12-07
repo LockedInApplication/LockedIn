@@ -4,11 +4,13 @@ import { useState } from "react";
 import styles from "@/app/journey/journey.module.scss";
 import AtlasLandmarkStage from "./AtlasLandmarkStage";
 import AtlasHistory from "./AtlasHistory";
+import AtlasActions from "./AtlasActions";
 import type { AtlasWord } from "./atlas.types";
 import AtlasChapterDialog from "./AtlasChapterDialog";
 import { createPortal } from "react-dom";
 
 export type AtlasViewProps = {
+  actionChat?: { ownerId: string; conversationId: string | null; onNavigate: (href: string) => void };
   initialWordKey?:string|null;
   targetChapterId?:string|null;
   words: AtlasWord[];
@@ -26,6 +28,7 @@ export default function AtlasView({
   runAction,
   initialWordKey,
   targetChapterId,
+  actionChat,
 }: AtlasViewProps) {
   const suggestedWord = words.find((word) => word.chapter && word.chapter.status !== "SHARED") ?? words[0];
   const [selectedKey, setSelectedKey] = useState(initialWordKey ?? suggestedWord?.key ?? "support");
@@ -77,6 +80,7 @@ export default function AtlasView({
         })}
       </div>
       </div>
+      {actionChat ? <AtlasActions key={`${actionChat.ownerId}:${relationshipId}:${actionChat.conversationId ?? "none"}`} words={words} {...actionChat} /> : null}
 
       <AtlasHistory word={selectedWord} />
       {!targetClosed && targetChapterId && (selectedWord.chapter?.id===targetChapterId && selectedWord.chapter.status==="SHARED" || selectedWord.previousDefinitions?.some(c=>c.id===targetChapterId)) ? createPortal(

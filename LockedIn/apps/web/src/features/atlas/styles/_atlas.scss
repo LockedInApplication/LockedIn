@@ -480,6 +480,31 @@
   font: inherit;
 }
 .atlasExploreNext { display: grid; gap: .35rem; width: 100%; text-align: start; }
+.atlasActionCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem; }
+.atlasActionCard {
+  display: grid;
+  align-content: start;
+  gap: .5rem;
+  padding: 1.1rem;
+  border: 1px solid var(--member-divider);
+  border-radius: 1rem;
+  color: var(--ink);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  strong { font: 600 1.45rem/1.1 var(--font-serif); }
+  &:hover { border-color: var(--action); }
+}
+.atlasActionForm {
+  display: grid;
+  gap: .8rem;
+  fieldset { display: grid; gap: .7rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+  label { display: grid; gap: .3rem; }
+  input { padding: .7rem; border: 1px solid var(--member-divider); border-radius: .65rem; background: var(--paper); color: var(--ink); font: inherit; }
+  textarea { min-height: 4rem; }
+  blockquote { white-space: pre-wrap; font: inherit; }
+}
+.atlasFieldNote :is(button, input, textarea):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (max-width: 760px) {
   .atlasFieldGuideIntro { grid-template-columns: minmax(0, 1fr); }
 }

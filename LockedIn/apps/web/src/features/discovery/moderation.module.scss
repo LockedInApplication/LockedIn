@@ -1,0 +1,27 @@
+.workspace, .queue { display: grid; gap: 1rem; min-inline-size: 0; }
+.heading { display: grid; gap: .35rem; }
+.heading h1 { margin: 0; }
+.heading > p:last-child, .meta { color: var(--member-muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: .4rem; padding: .4rem; justify-self: start; border: 1px solid var(--member-divider); border-radius: 16px; background: var(--paper); }
+.workspace .tabs button { border-color: transparent; border-radius: 12px; }
+.workspace .tabs button[aria-pressed="true"] { background: var(--connection-lilac); }
+.workspace .queue h2 { margin: 0; font: 600 clamp(1.4rem, 3vw, 1.85rem)/1.2 var(--font-serif); }
+.queueHeading { display: grid; gap: .35rem; }
+.queueHeading > p { color: var(--member-muted); }
+.card { display: grid; justify-items: start; gap: .85rem; min-inline-size: 0; padding: clamp(.9rem, 3vw, 1.5rem); border: 1px solid var(--member-divider); border-radius: 18px; background: var(--paper); overflow-wrap: anywhere; }
+.cardHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .45rem 1rem; inline-size: 100%; }
+.cardHeading h3 { font: 650 1.05rem/1.35 var(--font-sans); }
+.meta { display: flex; flex-wrap: wrap; gap: .25rem .65rem; font-size: .85rem; }
+.badge { display: inline-flex; border-radius: 999px; padding: .25rem .7rem; background: var(--connection-lilac); color: var(--action); font-size: .8rem; font-weight: 750; }
+.evidence { display: grid; gap: .65rem; inline-size: 100%; padding: .8rem; border: 1px solid var(--member-divider); border-radius: 12px; background: var(--love-paper); }
+.evidenceFields { display: grid; grid-template-columns: minmax(0, .5fr) minmax(0, 1fr); gap: .35rem .85rem; font-size: .88rem; }
+.evidenceFields dt { font-weight: 700; }
+.evidenceFields dd { min-inline-size: 0; margin: 0; white-space: pre-wrap; }
+.evidenceQuote h4 { font-size: .9rem; font-weight: 750; }
+.evidenceQuote :is(blockquote, p) { margin-block: .2rem 0; white-space: pre-wrap; }
+.card ul { padding-inline-start: 1.2rem; }
+.workspace :is(.audit,.evidence details) { margin-block-start: 0; }
+.audit { inline-size: 100%; border-block-start: 1px solid var(--member-divider); font-size: .9rem; }
+.reviewBody { display: grid; gap: .75rem; inline-size: 100%; }
+.decisionReason textarea { display: block; inline-size: 100%; min-block-size: 5rem; margin-block-start: .35rem; padding: .6rem; resize: vertical; border: 1px solid var(--brand-outline); border-radius: 10px; background: var(--love-paper); color: var(--ink); }
+@media (max-width: 480px) { .evidenceFields { grid-template-columns: minmax(0, 1fr); } }

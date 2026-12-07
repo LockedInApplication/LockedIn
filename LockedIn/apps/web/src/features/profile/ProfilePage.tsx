@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/utils/authCLient";
 import { useProfile } from "./use-profile";
-import { AccountPhotoControls, AccountProfileAvatar } from "./AccountPhoto";
+import { AccountProfileAvatar } from "./AccountPhoto";
 import ProfileDetails from "./ProfileDetails";
 import ProfileSecurity from "./ProfileSecurity";
 import ProfileNotifications from "./ProfileNotifications";
@@ -125,7 +125,6 @@ function AccountProfile({ userId, name }: { userId: string; name: string }) {
                 <p className={styles.eyebrow}>Private account</p>
                 <h1>Profile &amp; settings</h1>
                 <p>Manage your account details, notifications, and privacy.</p>
-                <AccountPhotoControls />
               </div>
             </header>
             <div className={styles.layout}>

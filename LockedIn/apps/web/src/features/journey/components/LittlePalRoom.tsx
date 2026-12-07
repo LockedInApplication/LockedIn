@@ -66,9 +66,9 @@ function summaries(space: Space, plans: SimplePlan[], now: Date) {
   return { next, count: Number.isInteger(count) && count >= 0 ? count : null };
 }
 
-export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId, openCushions = false }: {
+export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId, openCushions = false, cushionNames }: {
   ownerId: string; relationshipId: string; plans: SimplePlan[]; letter: ReactNode; onExpired: () => void;
-  openGame?: boolean; gameAlertId?: string; openCushions?: boolean;
+  openGame?: boolean; gameAlertId?: string; openCushions?: boolean; cushionNames: [string, string];
 }) {
   const [showLetter, setShowLetter] = useState(false);
   const [openedLetter, setOpenedLetter] = useState(false);
@@ -166,7 +166,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   return <section className={styles.room}>
     <header><div><p className={styles.eyebrow}>Our Little Pal</p><h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1></div>
       <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button></header>
-    {value.pet ? showCushions ? <LittlePalCushions endpoint={endpoint} ownerId={ownerId} name={value.pet.name} onExpired={onExpired} />
+    {value.pet ? showCushions ? <LittlePalCushions endpoint={endpoint} ownerId={ownerId} name={value.pet.name} onExpired={onExpired} cushionNames={cushionNames} />
       : <button type="button" onClick={() => setShowCushions(true)}>Sit with me</button> : null}
     {!(value.pet && showCushions) ? <div className={styles.scene}>
       {value.pet ? <button className={styles.fox} aria-label={`Say hello to ${value.pet.name}`} onClick={() => setGreeting(true)}>

@@ -107,6 +107,8 @@ model User {
   invitesReceived            RelationshipInvite[]        @relation("receivedInvites")
   relationshipMemberships    RelationshipMember[]
   littlePalCushions           LittlePalCushion[]
+  atlasPauseProposals         AtlasSharedPause[] @relation("AtlasPauseProposer")
+  atlasPauseReadiness         AtlasSharedPause[] @relation("AtlasPauseReady")
   intentionSessionsCreated   IntentionSession[]          @relation("IntentionSessionCreator")
   intentionResponses         IntentionResponse[]
   proposedNextSteps          SharedNextStep[]            @relation("NextStepProposer")
@@ -277,6 +279,7 @@ model Relationship {
   togetherHomeNotes   TogetherHomeNote[]
   littlePal           LittlePal?
   littlePalCushions   LittlePalCushion[]
+  atlasSharedPause   AtlasSharedPause?
   roomTalkShelves     RoomTalkShelf[]
   roomTalkTopics      RoomTalkTopic[]
   roomTalkRemovedStarterShelves RoomTalkRemovedStarterShelf[]
@@ -317,6 +320,34 @@ model LittlePalCushion {
 
   @@id([relationshipId, userId])
   @@index([userId])
+}
+
+enum AtlasPauseStatus {
+  proposed
+  paused
+  rescheduling
+  completed
+  cancelled
+}
+
+model AtlasSharedPause {
+  relationshipId      String @id
+  relationship        Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+  id                 String @unique
+  revision           Int
+  agreementVersion   Int
+  status             AtlasPauseStatus
+  agreedCheckInAt     DateTime?
+  proposedCheckInAt   DateTime?
+  proposedById       String?
+  proposedBy         User? @relation("AtlasPauseProposer", fields: [proposedById], references: [id], onDelete: Cascade)
+  note               String?
+  readyById          String?
+  readyBy            User? @relation("AtlasPauseReady", fields: [readyById], references: [id], onDelete: Cascade)
+  completedAt        DateTime?
+
+  @@index([proposedById])
+  @@index([readyById])
 }
 
 model TogetherHomeNote {

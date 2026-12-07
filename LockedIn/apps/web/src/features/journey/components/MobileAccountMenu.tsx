@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import ProfileAvatar from "@/features/profile/ProfileAvatar";
+import { useMemberAccountPhoto } from "@/features/profile/use-account-photo";
 import type { WorkspaceHeaderProps } from "./WorkspaceHeader";
 import styles from "../workspace-header.module.scss";
 export default function MobileAccountMenu({
@@ -13,6 +14,7 @@ export default function MobileAccountMenu({
   "user" | "onNavigate" | "onSignOut"
 >) {
   const [open, setOpen] = useState(false);
+  const accountPhoto = useMemberAccountPhoto();
   const root = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -54,7 +56,7 @@ export default function MobileAccountMenu({
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
       >
-        <ProfileAvatar name={user?.name ?? "You"} preset={user?.avatarPreset} />
+        <ProfileAvatar name={user?.name ?? "You"} preset={user?.avatarPreset} photoUrl={accountPhoto?.url} />
         <span aria-hidden className={styles.chevron}>
           ⌄
         </span>

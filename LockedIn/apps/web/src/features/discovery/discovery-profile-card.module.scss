@@ -64,6 +64,17 @@
   border-radius: 999px;
   &[aria-pressed="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
 }
+.compact { row-gap: 1rem; }
+.compactHeading { justify-items: start; }
+.compact .ownerPhotoFrame { max-block-size: 18rem; }
+.compact .ownerGallery > button { justify-self: start; }
+@media (min-width: 1050px) {
+  .compact[data-has-photos] { grid-template-rows: auto 1fr; }
+  .compact .ownerGallery { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 1049px) {
+  .compact[data-has-photos] { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 700px) {
   .ownerPreview[data-has-photos] { grid-template-columns: minmax(0, 1fr); }
 }

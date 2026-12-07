@@ -31,23 +31,14 @@ export default function AtlasLandmarkStage({
 
   if (!chapter) {
     return (
-      <article className={`${styles.atlasStage} ${styles[`atlasStage_${word.color}`]}`}>
-        <div className={styles.atlasStageIcon}>{word.icon}</div>
-        <div className={styles.atlasStageIntro}>
-          <span>LANDMARK · {word.title.toUpperCase()}</span>
-          <h3>{word.description}</h3>
-          <p>
-            You will each define this privately. Neither answer opens until both are ready,
-            and no shared meaning is saved without two yeses.
-          </p>
-          <div className={styles.atlasMiniSteps}>
-            <span><b>1</b> Define</span><i />
-            <span><b>2</b> Discover</span><i />
-            <span><b>3</b> Confirm</span><i />
-            <span><b>4</b> Share</span>
-          </div>
+      <article className={styles.atlasFieldNote} aria-labelledby="atlas-landmark-title">
+          <span className={styles.atlasStageLabel}>Landmark · {word.title}</span>
+          <h2 id="atlas-landmark-title">Explore {word.title.toLowerCase()} together</h2>
+          <p>{word.description}</p>
+          <p>Write separately. You’ll see each other’s answers after you’ve both submitted, and you’ll both approve any shared meaning.</p>
+          <div className={styles.atlasFieldActions}>
           <button className={styles.atlasPrimary} disabled={busy} onClick={startChapter}>
-            {busy ? "Opening..." : `Explore “${word.title}”`}
+            {busy ? "Opening…" : "Start private reflection"}
           </button>
         </div>
       </article>

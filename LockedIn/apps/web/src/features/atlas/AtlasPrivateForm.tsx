@@ -36,11 +36,14 @@ export default function AtlasPrivateForm({
       "Your meaning is saved privately.",
     );
   };
-  if (word.key === "support") {
+  {
+    const opening = word.key === "space" ? "When has time alone helped you feel closer?"
+      : word.key === "quality-time" ? "When did an ordinary moment together feel special?"
+      : "When did support feel real to you?";
     const prompts = [
-      { title: "When did support feel real to you?", placeholder: "One moment I felt supported was…", value: example, set: setExample },
-      { title: "What does support mean to you?", placeholder: "To me, support means…", value: definition, set: setDefinition },
-      { title: "What doesn’t feel like support?", placeholder: "It doesn’t help when…", value: notMeaning, set: setNotMeaning },
+      { title: opening, placeholder: "One moment that comes to mind is…", value: example, set: setExample },
+      { title: `What does ${word.title.toLowerCase()} mean to you?`, placeholder: `To me, ${word.title.toLowerCase()} means…`, value: definition, set: setDefinition },
+      { title: `What might be mistaken for ${word.title.toLowerCase()}?`, placeholder: "It feels different when…", value: notMeaning, set: setNotMeaning },
     ];
     const prompt = prompts[step]!;
     const last = step === prompts.length - 1;
@@ -52,7 +55,7 @@ export default function AtlasPrivateForm({
     }}>
       <span className={styles.atlasStageLabel}>Private reflection · {step + 1} of {prompts.length}</span>
       <h2 id="atlas-private-prompt" ref={promptHeading} tabIndex={-1}>{prompt.title}</h2>
-      <p id="atlas-private-hint">A short example is enough. Your answers stay private until both of you submit.</p>
+      <p id="atlas-private-hint">{step === 0 ? "A short example is enough. " : ""}Your answers stay private until both of you submit.</p>
       <textarea key={step} aria-labelledby="atlas-private-prompt" aria-describedby="atlas-private-hint"
         value={prompt.value} onChange={event => prompt.set(event.target.value)} maxLength={500} placeholder={prompt.placeholder} />
       <div className={styles.atlasFieldActions}>
@@ -64,41 +67,4 @@ export default function AtlasPrivateForm({
     </form>;
   }
 
-  return (
-    <form
-      className={styles.atlasPrivateForm}
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      <div className={styles.atlasFormHeader}>
-        <span className={`${styles.atlasStageIcon} ${styles[`atlasColor_${word.color}`]}`}>{word.icon}</span>
-        <div>
-          <span className={styles.atlasStageLabel}>PRIVATE TRAIL · ONLY YOU CAN SEE THIS</span>
-          <h3>What does “{word.title}” mean in your world?</h3>
-          <p>Write naturally. This is a map of lived meaning, not a test or compatibility score.</p>
-        </div>
-      </div>
-      <div className={styles.atlasPromptGrid}>
-        <label>
-          <span><b>1</b> In my words</span>
-          <textarea value={definition} onChange={(event) => setDefinition(event.target.value)} maxLength={500} placeholder={`${word.title} means…`} />
-        </label>
-        <label>
-          <span><b>2</b> A moment that shows it</span>
-          <small>{word.mysteryPrompt}</small>
-          <textarea value={example} onChange={(event) => setExample(event.target.value)} maxLength={500} placeholder="One real moment was…" />
-        </label>
-        <label>
-          <span><b>3</b> What it is not</span>
-          <textarea value={notMeaning} onChange={(event) => setNotMeaning(event.target.value)} maxLength={500} placeholder={`${word.title} does not mean…`} />
-        </label>
-      </div>
-      <button className={styles.atlasPrimary} disabled={busy || !complete}>
-        {busy ? "Saving privately..." : "Lock in my meaning"}
-      </button>
-      <small className={styles.atlasPrivacyNote}>🔒 Your answers stay closed until both private keys are ready.</small>
-    </form>
-  );
 }

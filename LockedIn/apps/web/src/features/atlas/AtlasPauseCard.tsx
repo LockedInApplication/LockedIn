@@ -29,7 +29,7 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
   const [note, setNote] = useState("");
   const [validation, setValidation] = useState("");
   const pause = snapshot?.pause;
-  const sound = useAtlasReunionSound(ownerId, pause ?? null);
+  const sound = useAtlasReunionSound(ownerId, pause ?? null, state.localCompletionId);
   const proposed = pause?.status === "proposed" || pause?.status === "rescheduling";
   const completed = pause?.status === "completed";
   const canCompose = !!snapshot?.eligible && (!proposed || !pause?.proposalIsYours);
@@ -107,7 +107,7 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
         </>)}
       {pause?.status === "paused" && <>
         <button type="button" disabled={pending} onClick={() => {
-          if (!pause.youReady) sound.markReadyGesture(pause.partnerReady);
+          if (!pause.youReady) sound.markReadyGesture();
           void submit({ action: pause.youReady ? "unready" : "ready" });
         }}>
           {pause.youReady ? "Take back my readiness" : "I’m ready"}

@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Pause } from "./atlas-pause.client";
 import { playCeramicTaps, playReunionOnce, shouldPlayReunion } from "./atlas-pause-feedback";
 
-export function useAtlasReunionSound(ownerId: string, pause: Pause | null) {
+export function useAtlasReunionSound(ownerId: string, pause: Pause | null, localCompletionId?: string | null) {
   const preference = "lockedin:atlas-pause-sound:" + ownerId;
   const [enabled, setEnabled] = useState(false);
   const context = useRef<AudioContext | null>(null);
-  const previous = useRef<Pause | null>(null);
-  const visibleSince = useRef(Number.POSITIVE_INFINITY);
-  const local = useRef(false);
+  const previous = useRef<{ pause: Pause; observedAt: number } | null>(null);
+  const visibilityEpoch = useRef(0);
   const currentEnabled = useRef(false);
   const scope = useRef("");
   const alive = useRef(false);
@@ -31,16 +30,19 @@ export function useAtlasReunionSound(ownerId: string, pause: Pause | null) {
       catch { currentEnabled.current = false; }
       setEnabled(currentEnabled.current);
     };
-    const visibility = () => { visibleSince.current = document.hidden ? Number.POSITIVE_INFINITY : Date.now(); };
+    const resetObservation = () => { visibilityEpoch.current++; previous.current = null; };
     const storageChange = (event: StorageEvent) => { if (event.key === preference || event.key === null) readPreference(); };
     readPreference();
-    visibility();
     window.addEventListener("storage", storageChange);
-    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("offline", resetObservation);
+    window.addEventListener("pageshow", resetObservation);
+    document.addEventListener("visibilitychange", resetObservation);
     return () => {
       alive.current = false;
       window.removeEventListener("storage", storageChange);
-      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("offline", resetObservation);
+      window.removeEventListener("pageshow", resetObservation);
+      document.removeEventListener("visibilitychange", resetObservation);
       const ctx = context.current;
       context.current = null;
       if (ctx) void ctx.close().catch(() => {});
@@ -49,27 +51,26 @@ export function useAtlasReunionSound(ownerId: string, pause: Pause | null) {
 
   useEffect(() => {
     const prior = previous.current;
-    previous.current = pause;
-    const clicked = local.current;
-    if (pause?.status === "completed") local.current = false;
-    if (!pause || !shouldPlayReunion(prior, pause, {
-      optedIn: currentEnabled.current, visible: !document.hidden, visibleSince: visibleSince.current,
+    const observedAt = Date.now(), epoch = visibilityEpoch.current;
+    previous.current = pause && !document.hidden ? { pause, observedAt } : null;
+    if (!pause || !prior || !shouldPlayReunion(prior.pause, pause, {
+      optedIn: currentEnabled.current, visible: !document.hidden, observationGapMs: observedAt - prior.observedAt,
     })) return;
     const ctx = context.current;
     if (!ctx || ctx.state !== "running") return;
     try {
       const locks = navigator.locks;
       void playReunionOnce(ownerId, pause.id, {
-        memory: window.localStorage, local: clicked,
+        memory: window.localStorage, localCompletionId,
         withLock: locks ? (key, fn) => locks.request(key, fn) : undefined,
       }, () => {
         if (alive.current && scope.current === ownerId && currentEnabled.current && !document.hidden &&
-          prior && shouldPlayReunion(prior, pause, { optedIn: true, visible: true, visibleSince: visibleSince.current })) {
+          visibilityEpoch.current === epoch) {
           playCeramicTaps(ctx);
         }
       });
     } catch { /* Private browsing may disable storage. */ }
-  }, [pause, ownerId]);
+  }, [pause, ownerId, localCompletionId]);
 
   return {
     enabled,
@@ -79,8 +80,7 @@ export function useAtlasReunionSound(ownerId: string, pause: Pause | null) {
       try { window.localStorage.setItem(preference, value ? "on" : "off"); } catch { /* Session only. */ }
       if (value) unlock();
     },
-    markReadyGesture: (completes: boolean) => {
-      local.current = completes;
+    markReadyGesture: () => {
       if (currentEnabled.current) unlock();
     },
   };

@@ -2,17 +2,17 @@ import type { Pause } from "./atlas-pause.client";
 
 type Moment = Pick<Pause, "id" | "status" | "completedAt">;
 export function shouldPlayReunion(previous: Moment | null, next: Moment | null, {
-  optedIn, visible, visibleSince,
-}: { optedIn: boolean; visible: boolean; visibleSince: number }): boolean {
+  optedIn, visible, observationGapMs,
+}: { optedIn: boolean; visible: boolean; observationGapMs: number }): boolean {
   return !!(optedIn && visible && previous && next && previous.id === next.id &&
     previous.status === "paused" && next.status === "completed" &&
-    next.completedAt && Date.parse(next.completedAt) >= visibleSince);
+    next.completedAt && observationGapMs >= 0 && observationGapMs <= 12_000);
 }
 
 type PlaybackGate = {
   memory: Pick<Storage, "getItem" | "setItem">;
   withLock?: ((key: string, fn: () => void) => Promise<unknown>) | undefined;
-  local: boolean;
+  localCompletionId?: string | null | undefined;
 };
 
 export async function playReunionOnce(ownerId: string, pauseId: string, gate: PlaybackGate, play: () => void) {
@@ -24,7 +24,7 @@ export async function playReunionOnce(ownerId: string, pauseId: string, gate: Pl
   };
   try {
     if (gate.withLock) await gate.withLock(key, claim);
-    else if (gate.local) claim();
+    else if (gate.localCompletionId === pauseId) claim();
   } catch { /* Audio and storage support must never block reconnection. */ }
 }
 

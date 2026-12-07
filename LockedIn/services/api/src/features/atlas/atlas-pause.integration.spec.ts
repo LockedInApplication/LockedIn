@@ -102,4 +102,16 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Atlas shared paus
     await call(a, { action: "ready", revision: 7 });
     expect(await inbox(b)).toEqual([]);
   });
+
+  it("retires a pending invitation after either partner blocks", async () => {
+    const { a, b, call, enable } = await pair();
+    await enable();
+    await call(a, { action: "propose", revision: 0, checkInAt: new Date(Date.now() + 900_000).toISOString() });
+    const bell = async () => (await app.inject({ url: "/api/journey/notifications",
+      headers: { cookie: b.cookie } })).json().items;
+    expect(await bell()).toContainEqual(expect.objectContaining({ kind: "ATLAS_PAUSE_PROPOSED", resolvedAt: null }));
+    await db.invitationBlock.create({ data: { blockerId: b.id, blockedId: a.id } });
+    expect((await call(b)).statusCode).toBe(404);
+    expect(await bell()).not.toContainEqual(expect.objectContaining({ kind: "ATLAS_PAUSE_PROPOSED", resolvedAt: null }));
+  });
 });

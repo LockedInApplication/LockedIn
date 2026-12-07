@@ -31,6 +31,7 @@ export async function reconcileAtlasPauseInbox(userId: string, now: Date): Promi
     OR: [
       { proposedCheckInAt: { lte: now } },
       { status: "paused", agreedCheckInAt: { lte: now }, OR: [{ readyById: null }, { readyById: { not: userId } }] },
+      { relationship: { notifications: { some: { recipientId: userId, kind: { in: [proposed, checkIn] }, resolvedAt: null, suppressed: false } } } },
     ],
   }, select: { relationshipId: true } });
   for (const { relationshipId } of due) {

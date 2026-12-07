@@ -18,6 +18,8 @@ export const notificationCatalog: Record<string, {
     LITTLE_PAL_ADOPTION: { title: "A pet adoption request is waiting", message: "Open Our Little Pal to review it.", view: "little-pal" },
     LITTLE_PAL_DATE: { title: "A start date is waiting for your approval", message: "Open Our Little Pal to review it.", view: "little-pal" },
     LITTLE_PAL_CUSHION: { title: "Your partner would like some company", message: "Join them in Sit with me if you’re free.", view: "little-pal-sit" },
+    ATLAS_PAUSE_PROPOSED: { title: "A pause proposal is waiting", message: "Open Space to review the suggested check-in time.", view: "atlas-pause" },
+    ATLAS_PAUSE_CHECK_IN: { title: "Your check-in time has arrived", message: "Open Space when you’re ready.", view: "atlas-pause" },
     LITTLE_PAL_GAME_STARTED: { title: "Your partner started a Connect Four match", message: "Open the board to play together.", view: "little-pal-game" },
     LITTLE_PAL_GAME_TURN: { title: "It’s your turn in Connect Four", message: "Open the board to make your move.", view: "little-pal-game" },
     LITTLE_PAL_GAME_WON: { title: "You won! Feed your fox.", message: "Your treat is waiting in Our Little Pal.", view: "little-pal-game" },

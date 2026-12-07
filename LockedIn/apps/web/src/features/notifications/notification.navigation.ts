@@ -10,6 +10,7 @@ export function notificationDestination(item: Pick<NotificationItem, "view" | "e
     if(item.view==="room-to-talk")return roomToTalkHref({topic:item.entityId});
     if(item.view==="little-pal")return "/journey?view=little-pal";
     if(item.view==="little-pal-sit")return "/journey?view=little-pal&sit=1";
+    if(item.view==="atlas-pause")return "/journey?view=atlas&word=space";
     if(item.view==="little-pal-game") {
         if(item.id) query.set("gameAlert", item.id);
         return `/journey?view=little-pal&game=connect-four${query.size ? "&" + query : ""}`;

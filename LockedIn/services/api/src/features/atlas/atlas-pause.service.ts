@@ -1,6 +1,7 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { withLockedTogether } from "../relationships/locked-together.service.js";
 import { AtlasPauseConflict, currentPause, transitionPause, type PauseCommand, type PauseState } from "./atlas-pause.state.js";
+import { notificationBroker } from "../notifications/notification.broker.js";
 
 export class AtlasPauseUnavailable extends Error {}
 const unavailable = () => new AtlasPauseUnavailable("This Together space is not available.");
@@ -34,7 +35,7 @@ export async function readAtlasPause(relationshipId: string, actorId: string): P
 }
 
 export async function writeAtlasPause(relationshipId: string, actorId: string, command: PauseCommand, onMutation?: OnMutation): Promise<PauseSnapshot> {
-  const { value } = await withLockedTogether(relationshipId, actorId, unavailable, async (tx, partnerId) => {
+  const { value, partnerId } = await withLockedTogether(relationshipId, actorId, unavailable, async (tx, partnerId) => {
     const now = new Date();
     if (!await eligibleSpace(tx, relationshipId)) throw new AtlasPauseConflict("Agree on what Space means before starting a pause.");
     const stored = await tx.atlasSharedPause.findUnique({ where: { relationshipId } });
@@ -46,5 +47,7 @@ export async function writeAtlasPause(relationshipId: string, actorId: string, c
     }
     return snapshot(after, true, actorId, partnerId, now);
   });
+  notificationBroker.publish(actorId, false);
+  notificationBroker.publish(partnerId, false);
   return value;
 }

@@ -4,6 +4,7 @@ import { requireAccountMutationIdentity } from "../../lib/account-mutation-http.
 import { requireUser, sendError } from "../../lib/journey-http.js";
 import { readAtlasPause, writeAtlasPause, AtlasPauseUnavailable } from "./atlas-pause.service.js";
 import { AtlasPauseConflict, AtlasPauseInvalidTime } from "./atlas-pause.state.js";
+import { syncAtlasPauseNotices } from "./atlas-pause-notifications.js";
 
 const path = "/api/journey/relationships/:relationshipId/atlas/pause";
 const params = z.strictObject({ relationshipId: z.uuid() });
@@ -38,7 +39,7 @@ export async function registerAtlasPauseRoutes(server: FastifyInstance) {
     if (!space.success) return sendError(reply, 404, "This Together space is not available.");
     const command = input.safeParse(request.body);
     if (!command.success) return sendError(reply, 400, "Check your pause request and try again.");
-    try { return await writeAtlasPause(space.data.relationshipId, identity.userId, command.data); }
+    try { return await writeAtlasPause(space.data.relationshipId, identity.userId, command.data, syncAtlasPauseNotices); }
     catch (error) { return respond(error, reply); }
   });
 }

@@ -66,4 +66,40 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Atlas shared paus
     expect((await call(a, { action: "propose", revision: 6, checkInAt })).statusCode).toBe(409);
     expect((await call(a, { action: "propose", revision: 7, checkInAt })).json()).toMatchObject({ revision: 8, pause: { status: "proposed", partnerReady: false } });
   });
+
+  it("delivers only actionable pause notices through the web bell", async () => {
+    const { a, b, id, call, enable } = await pair();
+    await enable();
+    const inbox = async (person: typeof a) => {
+      const result = await app.inject({ url: "/api/journey/notifications", headers: { cookie: person.cookie } });
+      expect(result.statusCode).toBe(200);
+      const rows = result.json().items as Array<{ kind: string; message: string; resolvedAt: string | null }>;
+      return rows.filter(row => row.kind.startsWith("ATLAS_PAUSE_") && !row.resolvedAt);
+    };
+    const propose = (revision: number) => ({ action: "propose", revision,
+      checkInAt: new Date(Date.now() + 900_000).toISOString(), note: "This stays off the bell." });
+    await call(a, propose(0));
+    expect(await inbox(a)).toEqual([]);
+    expect(await inbox(b)).toEqual([expect.objectContaining({ kind: "ATLAS_PAUSE_PROPOSED" })]);
+    expect(JSON.stringify(await inbox(b))).not.toContain("This stays off the bell");
+    await call(b, { action: "accept", revision: 1 });
+    expect(await inbox(b)).toEqual([]);
+    await db.atlasSharedPause.update({ where: { relationshipId: id }, data: { agreedCheckInAt: new Date(Date.now() - 1000) } });
+    await db.user.update({ where: { id: a.id }, data: { inAppActivity: false } });
+    expect(await inbox(a)).toEqual([]);
+    const expected = [expect.objectContaining({ kind: "ATLAS_PAUSE_CHECK_IN" })];
+    expect(await Promise.all([inbox(b), inbox(b)])).toEqual([expected, expected]);
+    await call(a, propose(2));
+    expect(await inbox(b)).toEqual([expect.objectContaining({ kind: "ATLAS_PAUSE_PROPOSED" })]);
+    await call(b, { action: "decline", revision: 3 });
+    expect(await inbox(b)).toEqual([]);
+    await call(a, propose(4));
+    await call(b, { action: "accept", revision: 5 });
+    await db.atlasSharedPause.update({ where: { relationshipId: id }, data: { agreedCheckInAt: new Date(Date.now() - 1000) } });
+    expect(await inbox(b)).toEqual(expected);
+    await call(b, { action: "ready", revision: 6 });
+    expect(await inbox(b)).toEqual([]);
+    await call(a, { action: "ready", revision: 7 });
+    expect(await inbox(b)).toEqual([]);
+  });
 });

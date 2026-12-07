@@ -67,8 +67,10 @@ describe("completed Atlas chapters", () => {
     const html = render(word);
     expect(html).toContain(savedDefinition);
     expect(html).toContain("Completed Support chapters");
-    expect(html).toContain("Lock in my meaning");
-    expect(html.indexOf(savedDefinition)).toBeLessThan(html.indexOf("Lock in my meaning"));
+    expect(html).toContain("When did support feel real to you?");
+    expect(html.match(/<textarea\b/g)).toHaveLength(1);
+    expect(html).not.toContain("Lock in my meaning");
+    expect(html.indexOf(savedDefinition)).toBeLessThan(html.indexOf("When did support feel real to you?"));
   });
 
   it("distinguishes a completed landmark from the new chapter still in progress", () => {

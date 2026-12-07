@@ -54,7 +54,7 @@ export default function AtlasLandmarkStage({
     );
   }
 
-  if (chapter.status === "SHARED" && (!chapter.ownResponse || !chapter.partnerResponse.submitted)) {
+  if (chapter.status === "SHARED" && (word.key === "support" || !chapter.ownResponse || !chapter.partnerResponse.submitted)) {
     return <AtlasSharedChapter word={word} chapter={chapter} busy={busy} onStartAgain={startChapter} />;
   }
 

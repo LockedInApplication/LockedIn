@@ -6,11 +6,13 @@ import { notificationBroker } from "./notification.broker.js";
 import { notificationFingerprint } from "./notification.repository.js";
 import { inAppActivityAllowed } from "./notification-preferences.js";
 import { prisma } from "../../lib/prisma.js";
+import { reconcileAtlasPauseInbox } from "../atlas/atlas-pause-notifications.js";
 export function registerStream(server: FastifyInstance) {
     const streams = new Set<Readable>();
     server.addHook("preClose", async () => { for (const stream of streams)
         stream.destroy(); });
     return async function openStream(request: FastifyRequest, reply: FastifyReply, userId: string) {
+        await reconcileAtlasPauseInbox(userId, new Date());
         let fingerprint = await notificationFingerprint(userId);
         const stream = new Readable({ read() { } });
         const emit = (event: string, data: object) => {
@@ -41,6 +43,7 @@ export function registerStream(server: FastifyInstance) {
                     stream.push(null);
                     return;
                 }
+                await reconcileAtlasPauseInbox(userId, new Date());
                 const next = await notificationFingerprint(userId);
                 if (stream.destroyed)
                     return;

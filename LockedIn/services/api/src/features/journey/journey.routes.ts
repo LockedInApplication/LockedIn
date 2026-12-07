@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { requireUser, sendError } from "../../lib/journey-http.js";
 import { isRelationshipMember } from "../relationships/relationship-access.service.js";
 import { registerAtlasRoutes } from "../atlas/atlas.routes.js";
+import { registerAtlasPauseRoutes } from "../atlas/atlas-pause.routes.js";
 import { registerConversationRoutes } from "../conversations/conversation.routes.js";
 import { registerCheckInRoutes } from "../check-ins/check-in.routes.js";
 import { registerRoadmapRoutes } from "../roadmap/roadmap.routes.js";
@@ -19,6 +20,7 @@ import { registerOurWeekRoutes } from "./our-week.routes.js";
 export async function journeyRoutes(server: FastifyInstance) {
   await registerNotificationRoutes(server);
   await registerAtlasRoutes(server);
+  await registerAtlasPauseRoutes(server);
   await registerConversationRoutes(server);
   await registerCheckInRoutes(server);
   await registerRoadmapRoutes(server);

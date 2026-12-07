@@ -4,6 +4,7 @@ import { listNotifications, markNotificationRead } from "./notification.reposito
 import { notificationBroker } from "./notification.broker.js";
 import { registerStream } from "./notification.stream.js";
 import { ensureInvitationNotifications } from "../invitations/invitation-notifications.service.js";
+import { reconcileAtlasPauseInbox } from "../atlas/atlas-pause-notifications.js";
 const validId = (value: string) => /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 export async function registerNotificationRoutes(server: FastifyInstance) {
     const openStream = registerStream(server);
@@ -20,6 +21,7 @@ export async function registerNotificationRoutes(server: FastifyInstance) {
         if (before !== undefined && !validId(before))
             return sendError(reply, 400, "Invalid notification cursor.");
         await ensureInvitationNotifications(user);
+        await reconcileAtlasPauseInbox(user.id, new Date());
         return listNotifications(user.id, before ? BigInt(before) : undefined);
     });
     server.put<{

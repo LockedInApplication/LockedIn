@@ -40,5 +40,7 @@ it.each([true, false])("shows the photo management shortcut on the published pre
   flags.photos = enabled;
   const html = renderToStaticMarkup(<DiscoveryProfilePage/>);
   expect(html).toContain("Published preview");
+  expect(html.indexOf("Published preview")).toBeLessThan(html.indexOf(">Profile settings</h2>"));
+  expect(html.indexOf(">Profile settings</h2>")).toBeLessThan(html.indexOf(">Discovery visibility</h2>"));
   expect(html.includes(">Manage profile photos</button>")).toBe(enabled);
 });

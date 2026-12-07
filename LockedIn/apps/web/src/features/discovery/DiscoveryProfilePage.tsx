@@ -30,6 +30,7 @@ function ProfileEditor(){
   const visibility=async(paused:boolean)=>{setBusy(true);try{own.install(await discoveryRequest(userId,"/api/discovery/profile/visibility",{method:"POST",body:JSON.stringify({paused})}));setNotice(paused?"Discovery paused. Existing conversations remain available.":"Discovery visibility resumed.");}catch(error){setNotice(error instanceof Error?error.message:"Please try again.");}finally{setBusy(false);}};
   const canManage=me.canManageProfile??me.canDiscover;
   const hasPhotoEditor=!!(canManage&&me.photos?.enabled&&me.photos.configured)||!!own.value?.draft?.photoIds?.length||!!own.value?.published?.photoIds?.length;
+  const hasMatchingSettings=!!(me.matching&&(me.canDiscover||me.matching.complete)||me.hasSavedMatchingSettings);
   const published=own.value?.published;
   const viewing=!!published&&canManage&&!editing;
   const showPhotos=!!(me.photos?.enabled&&me.photos.configured);
@@ -77,6 +78,18 @@ function ProfileEditor(){
     <h1>{viewing?"My Discovery profile":"Edit Discovery profile"}</h1>
     <p>Choose what people can see in Discover. Your account settings stay separate.</p>
   </header>{notice?<p role="status" className={styles.notice}>{notice}</p>:null}{own.error?<p role="alert">{own.error}<button onClick={own.retry}>Try again</button></p>:null}{!own.value&&!own.error?<p role="status">Loading your profile…</p>:null}{own.value?<>
+    {viewing&&published?<section className={`${styles.personDetail} ${styles.ownerPreviewPanel}`} aria-label="Published Discovery profile">
+      <p className={styles.eyebrow}>Published preview</p>
+      <DiscoveryProfileCard key={own.value.publicationVersion} ownerPreview profile={published} area={worldwide?"Nearby":me.areas.find(area=>area.id===previewArea)?.label} photoIds={showPhotos?published.photoIds:undefined}/>
+    </section>:null}
+    {hasPhotoEditor||hasMatchingSettings||published&&canManage?<section className={`${styles.card} ${styles.ownerSettings}`} aria-labelledby="owner-settings-title">
+      <h2 id="owner-settings-title">Profile settings</h2>
+      <div className={styles.actions}>
+        {hasPhotoEditor?<button type="button" disabled={busy} onClick={()=>{setEditing(true);setFocusPhotos(true);}}>Manage profile photos</button>:null}
+        {hasMatchingSettings?<button type="button" disabled={busy||dirty} onClick={()=>setManageMatching(true)}>Matching preferences</button>:null}
+        {published&&canManage?<button type="button" disabled={busy||dirty} onClick={()=>setEditing(viewing)}>{viewing?"Edit profile":"View published profile"}</button>:null}
+      </div>
+    </section>:null}
     <div className={styles.ownerVisibility} id={discoveryVisibilityAnchor} ref={visibilityControls}
       role="group" aria-labelledby="owner-visibility-title" tabIndex={-1}>
       <div className={styles.ownerVisibilityCopy}>
@@ -93,17 +106,11 @@ function ProfileEditor(){
         {published&&!lockedPause?<button type="button" disabled={busy||dirty||(paused&&!me.canDiscover)} onClick={()=>void visibility(!paused)}>
           {paused?"Resume visibility":"Pause discovery"}
         </button>:null}
-        {published&&canManage?<button type="button" className={styles.primary} disabled={busy||dirty} onClick={()=>setEditing(viewing)}>{viewing?"Edit profile":"View published profile"}</button>:null}
-        {hasPhotoEditor?<button type="button" disabled={busy} onClick={()=>{setEditing(true);setFocusPhotos(true);}}>Manage profile photos</button>:null}
-        {me.matching&&(me.canDiscover||me.matching.complete)||me.hasSavedMatchingSettings?<button type="button" disabled={busy||dirty} onClick={()=>setManageMatching(true)}>Manage matching preferences</button>:null}
       </div>
     </div>
-    {viewing&&published?<section className={`${styles.personDetail} ${styles.ownerPreviewPanel}`} aria-label="Published Discovery profile">
-      <p className={styles.eyebrow}>Published preview</p>
-      <DiscoveryProfileCard key={own.value.publicationVersion} ownerPreview profile={published} area={worldwide?"Nearby":me.areas.find(area=>area.id===previewArea)?.label} photoIds={showPhotos?published.photoIds:undefined}/>
-    </section>:<>
+    {!viewing?<>
     {canManage?<DiscoveryProfileEditor key={`${own.value.revision}:${own.value.publicationVersion}:${worldwide}`} initial={own.value} areas={me.areas} onDirty={setDirty} onSave={save} onPublish={publish} externallyBusy={busy} localDiscovery={me.location?.required} worldwideDiscovery={worldwide}/>:<section className={styles.card}><p>New discovery is unavailable for this account. You can still pause an existing publication. Existing connections may see its published information.</p></section>}
     <DiscoveryPhotoEditor profile={own.value} install={own.install}/>
-    </>}
+    </>:null}
   </>:null}</>;
 }

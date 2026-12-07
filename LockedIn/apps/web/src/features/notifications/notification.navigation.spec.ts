@@ -10,6 +10,9 @@ it("routes direct unread messages to their conversation, with encoded IDs", () =
     expect(notificationDestination({view:"messages",entityId:"a/b",wordKey:null})).toBe("/messages/a%2Fb");
 });
 describe("safe notification destinations", () => {
+    it("opens the cushion scene directly from an invitation to sit", () => {
+        expect(notificationDestination({view:"little-pal-sit",entityId:"relationship-id",wordKey:null})).toBe("/journey?view=little-pal&sit=1");
+    });
     it("opens the exact isolated discovery connection",()=>{
         expect(notificationDestination({view:"discovery",entityId:"connection-id",wordKey:null})).toBe("/connections/connection-id");
         expect(notificationDestination({view:"discovery",entityId:"a/b",wordKey:null})).toBe("/connections/a%2Fb");

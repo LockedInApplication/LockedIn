@@ -3,11 +3,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { JourneyApiError, journeyRequest } from "../journey.client";
 import styles from "./little-pal-room.module.scss";
+import { initials } from "../journey.utils";
 
 type Cushions = { yours: boolean; partner: boolean };
 
-export default function LittlePalCushions({ endpoint, ownerId, name, onExpired }: {
-  endpoint: string; ownerId: string; name: string; onExpired: () => void;
+export function CushionMonogram({ name }: { name: string }) {
+  const monogram = initials(name.trim().replace(/\s+/g, " "));
+  return <svg className={styles.cushionMonogram} viewBox="0 0 56 32" aria-hidden="true">
+    <text x="28" y="23" textAnchor="middle">{monogram}</text>
+  </svg>;
+}
+
+export default function LittlePalCushions({ endpoint, ownerId, name, onExpired, cushionNames }: {
+  endpoint: string; ownerId: string; name: string; onExpired: () => void; cushionNames: [string, string];
 }) {
   const [cushions, setCushions] = useState<Cushions | null>(null);
   const [error, setError] = useState("");
@@ -72,8 +80,8 @@ export default function LittlePalCushions({ endpoint, ownerId, name, onExpired }
     <p>Place your cushion when you want quiet company. Your partner can place theirs when they’re ready.</p>
     <div className={styles.cushionScene} aria-hidden="true">
       <img src="/little-pal/empty.jpg" alt="" />
-      {cushions?.yours ? <span className={styles.cushionYours} /> : null}
-      {cushions?.partner ? <span className={styles.cushionPartner} /> : null}
+      {cushions?.yours ? <span className={styles.cushionYours}><CushionMonogram name={cushionNames[0]} /></span> : null}
+      {cushions?.partner ? <span className={styles.cushionPartner}><CushionMonogram name={cushionNames[1]} /></span> : null}
       <span className={styles.cushionFoxPath} data-pose={walking && together ? "walking" : together ? "asleep" : "awake"}
         onAnimationEnd={event => { if (event.target === event.currentTarget) setWalking(false); }}>
         <span className={styles.cushionFoxPose} />
@@ -85,6 +93,6 @@ export default function LittlePalCushions({ endpoint, ownerId, name, onExpired }
       {cushions?.yours ? <button type="button" disabled={busy} onClick={() => request.current?.("leave")}>Leave quietly</button>
         : <button type="button" className={styles.primary} disabled={busy || !cushions || !!error} onClick={() => request.current?.("place")}>Place your cushion</button>}
     </div>
-    <small>Cushions clear after five minutes. No message is sent when you place one.</small>
+    <small>Cushions clear after five minutes. Placing the first cushion sends your partner an in-app alert.</small>
   </section>;
 }

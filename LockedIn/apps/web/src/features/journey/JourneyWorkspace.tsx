@@ -412,6 +412,7 @@ export default function JourneyWorkspace() {
         ) : activeView === "little-pal" ? (
           lockedTogether ? <LittlePalRoom key={`${overview.user.id}:${overview.relationship.id}:${targetQuery.get("sit") ?? ""}`}
             openCushions={targetQuery.get("sit") === "1"}
+            cushionNames={[overview.user.name, overview.relationship.partner.name]}
             openGame={targetQuery.get("game") === "connect-four"}
             gameAlertId={targetQuery.get("gameAlert") ?? undefined}
             relationshipId={overview.relationship.id} ownerId={overview.user.id} plans={overview.simplePlans ?? []}

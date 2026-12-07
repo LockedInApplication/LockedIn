@@ -17,6 +17,7 @@ export const notificationCatalog: Record<string, {
     ROOM_TALK_IN_PERSON: { title: "A topic was saved for in person", message: "Open Room to Talk to see the topic. You can still reply there.", view: "room-to-talk" },
     LITTLE_PAL_ADOPTION: { title: "A pet adoption request is waiting", message: "Open Our Little Pal to review it.", view: "little-pal" },
     LITTLE_PAL_DATE: { title: "A start date is waiting for your approval", message: "Open Our Little Pal to review it.", view: "little-pal" },
+    LITTLE_PAL_CUSHION: { title: "Your partner would like some company", message: "Join them in Sit with me if you’re free.", view: "little-pal-sit" },
     LITTLE_PAL_GAME_STARTED: { title: "Your partner started a Connect Four match", message: "Open the board to play together.", view: "little-pal-game" },
     LITTLE_PAL_GAME_TURN: { title: "It’s your turn in Connect Four", message: "Open the board to make your move.", view: "little-pal-game" },
     LITTLE_PAL_GAME_WON: { title: "You won! Feed your fox.", message: "Your treat is waiting in Our Little Pal.", view: "little-pal-game" },

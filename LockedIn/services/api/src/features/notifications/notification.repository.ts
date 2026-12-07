@@ -22,7 +22,8 @@ export const eligibleNotifications = (userId: string):Prisma.NotificationWhereIn
 function unreadNotifications(userId:string):Prisma.NotificationWhereInput {
     return {...eligibleNotifications(userId),readAt:null,resolvedAt:null,AND:[{OR:[
         {invitationId:null},{invitation:{status:"PENDING",expiresAt:{gt:new Date()}}},
-    ]},{OR:[{discoveryConnectionId:null},{discoveryConnection:{OR:[{state:{in:["ACCEPTED","PROMOTED"]}},{state:"PENDING",expiresAt:{gt:new Date()}}]}}]}]};
+    ]},{OR:[{discoveryConnectionId:null},{discoveryConnection:{OR:[{state:{in:["ACCEPTED","PROMOTED"]}},{state:"PENDING",expiresAt:{gt:new Date()}}]}}]},
+    {OR:[{kind:{not:"LITTLE_PAL_CUSHION"}},{createdAt:{gt:new Date(Date.now() - 5 * 60_000)}}]}]};
 }
 export async function listNotifications(userId: string, before?: bigint) {
     const where = eligibleNotifications(userId);
@@ -36,7 +37,8 @@ export async function listNotifications(userId: string, before?: bigint) {
         const invitationStatus=invite?.status==="PENDING" && (!invite.expiresAt || invite.expiresAt<=new Date())?"EXPIRED":invite?.status??null;
         const discovery=row.discoveryConnection;
         const discoveryResolved=discovery && (!["PENDING","ACCEPTED","PROMOTED"].includes(discovery.state) || (discovery.state==="PENDING" && discovery.expiresAt<=new Date()));
-        const resolvedAt=row.resolvedAt??(discoveryResolved?discovery.updatedAt:null)??(invite && invitationStatus!=="PENDING"?(invitationStatus==="EXPIRED"?invite.expiresAt??invite.updatedAt:invite.updatedAt):null);
+        const cushionExpiry = row.kind === "LITTLE_PAL_CUSHION" ? new Date(row.createdAt.getTime() + 5 * 60_000) : null;
+        const resolvedAt=row.resolvedAt??(discoveryResolved?discovery.updatedAt:null)??(invite && invitationStatus!=="PENDING"?(invitationStatus==="EXPIRED"?invite.expiresAt??invite.updatedAt:invite.updatedAt):null)??(cushionExpiry && cushionExpiry <= new Date() ? cushionExpiry : null);
         const copy=notificationCopy(row.kind);
         return { id: String(row.id), kind: row.kind, entityId: row.entityId, wordKey: row.wordKey,
             ...copy,...(invite?{message:`${invite.inviter.displayName??invite.inviter.name??"Someone"} invited you. Connecting does not reveal any answers.`}:{}),

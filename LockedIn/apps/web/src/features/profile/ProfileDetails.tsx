@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Profile, AvatarPreset } from "./profile.types";
 import { saveProfileDetails } from "./profile.client";
 import ProfileAvatar, { avatarChoices } from "./ProfileAvatar";
+import { AccountPhotoControls } from "./AccountPhoto";
 import styles from "./profile.module.scss";
 export default function ProfileDetails({
   profile,
@@ -27,6 +28,7 @@ export default function ProfileDetails({
         Your profile is private. Your chosen name and avatar appear to your
         partner.
       </p>
+      <AccountPhotoControls />
       <form
         onSubmit={async (event) => {
           event.preventDefault();
@@ -84,7 +86,7 @@ export default function ProfileDetails({
             </div>
           </fieldset>
           <p className={styles.hint}>
-            Choose Initials to reset your avatar. No photo upload is needed.
+            This preset is used when you don’t have an account photo.
           </p>
           <button className={styles.primary} disabled={!dirty || busy}>
             {busy ? "Saving…" : "Save details"}

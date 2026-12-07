@@ -289,7 +289,26 @@
     background: #b1d9a2;
   }
 }
-.accountPhotoControls { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .8rem; }
+.accountPhotoSettings {
+  margin-block: 1.15rem;
+  padding-block: .9rem;
+  border-block: 1px solid var(--member-divider);
+  h3 { margin: 0; font-size: 1rem; }
+}
+.accountPhotoControls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-block-start: .65rem; }
+.removeAccountPhoto {
+  min-height: 44px;
+  padding-inline: .75rem;
+  border: 0;
+  border-radius: .6rem;
+  background: transparent;
+  color: var(--member-muted);
+  font: inherit;
+  cursor: pointer;
+  &:hover:enabled { color: var(--action); text-decoration: underline; }
+  &:disabled { opacity: .55; cursor: default; }
+}
+.accountPhotoStatus:empty { margin: 0; }
 .avatarChoices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2rem), 5.15rem));

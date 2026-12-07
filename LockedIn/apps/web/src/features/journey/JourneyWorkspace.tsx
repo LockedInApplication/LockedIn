@@ -354,7 +354,7 @@ export default function JourneyWorkspace() {
           </QuietTogetherHome>
         ) : activeView === "talk" ? (
           <div className={togetherStyles.talkHome}>
-            <SectionHeading title="Talk" detail="Find the right place for what you two want to talk about." />
+            <SectionHeading title="Talk" detail="What would you like to talk about together?" />
             <WorkspaceNav section="talk" lockedTogether={lockedTogether} onNavigate={openWorkspaceDestination} />
           </div>
         ) : activeView === "check-ins" ? (

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AtlasPauseController } from "./use-atlas-pause";
+import { useAtlasReunionSound } from "./use-atlas-reunion-sound";
 import styles from "./atlas-pause.module.scss";
 
 const localTime = (iso: string) => new Intl.DateTimeFormat(undefined, {
@@ -28,6 +29,7 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
   const [note, setNote] = useState("");
   const [validation, setValidation] = useState("");
   const pause = snapshot?.pause;
+  const sound = useAtlasReunionSound(ownerId, pause ?? null);
   const proposed = pause?.status === "proposed" || pause?.status === "rescheduling";
   const completed = pause?.status === "completed";
   const canCompose = !!snapshot?.eligible && (!proposed || !pause?.proposalIsYours);
@@ -38,7 +40,7 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
   };
   if (snapshot && !snapshot.eligible) return null;
 
-  return <section className={styles.card} aria-labelledby="atlas-pause-title" data-owner={ownerId ? "member" : undefined}>
+  return <section className={styles.card} aria-labelledby="atlas-pause-title">
     <header>
       <p className={styles.kicker}>Space · Put it into practice</p>
       <h2 id="atlas-pause-title">Pause and come back</h2>
@@ -48,7 +50,7 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
     {!snapshot && !error && <p role="status">Loading your shared pause…</p>}
 
     {pause && <div className={styles.statusPanel}>
-      <div className={styles.markers} aria-hidden="true">
+      <div className={styles.markers} aria-hidden="true" data-reunion={completed} data-phase={pause.status}>
         <span data-ready={pause.youReady} /><span data-ready={pause.partnerReady} />
       </div>
       <div aria-live="polite">
@@ -104,7 +106,10 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
           <button type="button" disabled={pending} onClick={() => void submit({ action: "decline" })}>Decline</button>
         </>)}
       {pause?.status === "paused" && <>
-        <button type="button" disabled={pending} onClick={() => void submit({ action: pause.youReady ? "unready" : "ready" })}>
+        <button type="button" disabled={pending} onClick={() => {
+          if (!pause.youReady) sound.markReadyGesture(pause.partnerReady);
+          void submit({ action: pause.youReady ? "unready" : "ready" });
+        }}>
           {pause.youReady ? "Take back my readiness" : "I’m ready"}
         </button>
         <button type="button" disabled={pending} onClick={start}>I need more time</button>
@@ -112,5 +117,9 @@ export default function AtlasPauseCard({ state, ownerId, chatHref }: {
       </>}
       {pause?.status === "rescheduling" && <button type="button" disabled={pending} onClick={() => void submit({ action: "cancel" })}>End pause</button>}
     </div>}
+    {snapshot?.eligible && <label className={styles.sound}>
+      <input type="checkbox" checked={sound.enabled} onChange={event => sound.toggle(event.target.checked)} />
+      Play two soft taps when we’re both ready
+    </label>}
   </section>;
 }

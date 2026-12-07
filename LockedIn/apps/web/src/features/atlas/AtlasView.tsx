@@ -5,12 +5,16 @@ import styles from "@/app/journey/journey.module.scss";
 import AtlasLandmarkStage from "./AtlasLandmarkStage";
 import AtlasHistory from "./AtlasHistory";
 import AtlasActions from "./AtlasActions";
+import AtlasPauseCard from "./AtlasPauseCard";
+import type { AtlasPauseController } from "./use-atlas-pause";
+import { togetherChatHref } from "../messaging/chat-starter";
 import type { AtlasWord } from "./atlas.types";
 import AtlasChapterDialog from "./AtlasChapterDialog";
 import { createPortal } from "react-dom";
 
 export type AtlasViewProps = {
   actionChat?: { ownerId: string; conversationId: string | null; onNavigate: (href: string) => void };
+  sharedPause?: AtlasPauseController | undefined;
   initialWordKey?:string|null;
   targetChapterId?:string|null;
   words: AtlasWord[];
@@ -29,6 +33,7 @@ export default function AtlasView({
   initialWordKey,
   targetChapterId,
   actionChat,
+  sharedPause,
 }: AtlasViewProps) {
   const suggestedWord = words.find((word) => word.chapter && word.chapter.status !== "SHARED") ?? words[0];
   const [selectedKey, setSelectedKey] = useState(initialWordKey ?? suggestedWord?.key ?? "support");
@@ -80,9 +85,15 @@ export default function AtlasView({
         })}
       </div>
       </div>
-      {actionChat ? <AtlasActions key={`${actionChat.ownerId}:${relationshipId}:${actionChat.conversationId ?? "none"}`} words={words} {...actionChat} /> : null}
-
       <AtlasHistory word={selectedWord} />
+      {actionChat && selectedWord.key !== "space" ? <AtlasActions
+        key={`${actionChat.ownerId}:${relationshipId}:${selectedWord.key}:${actionChat.conversationId ?? "none"}`}
+        words={[selectedWord]} {...actionChat} /> : null}
+      {actionChat && sharedPause && selectedWord.key === "space" &&
+        (selectedWord.chapter?.status === "SHARED" && !!selectedWord.chapter.sharedDefinition ||
+          selectedWord.previousDefinitions?.some(entry => !!entry.definition)) ?
+        <AtlasPauseCard key={`${actionChat.ownerId}:${relationshipId}`} state={sharedPause} ownerId={actionChat.ownerId}
+          chatHref={actionChat.conversationId ? togetherChatHref(actionChat.conversationId) : null} /> : null}
       {!targetClosed && targetChapterId && (selectedWord.chapter?.id===targetChapterId && selectedWord.chapter.status==="SHARED" || selectedWord.previousDefinitions?.some(c=>c.id===targetChapterId)) ? createPortal(
         <AtlasChapterDialog chapterId={targetChapterId} wordTitle={selectedWord.title} onClose={()=>setTargetClosed(true)}/>,document.body,
       ):null}

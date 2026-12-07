@@ -9,14 +9,12 @@ import type { AtlasWord } from "./atlas.types";
 
 const actions = [
   { key: "support", label: "Support", title: "Sit with me", detail: "Ask for quiet company in Little Pal.", color: "coral" },
-  { key: "space", label: "Space", title: "Pause and come back", detail: "Take a breath and suggest a time to reconnect.", color: "sage" },
   { key: "quality-time", label: "Quality time", title: "Do our thing", detail: "Invite your partner to a little ritual you both enjoy.", color: "gold" },
 ] as const;
 type Action = typeof actions[number];
 
-export function atlasActionMessage(key: Action["key"], time: string, ritual: string, note: string) {
+export function atlasActionMessage(key: Action["key"], ritual: string, note: string) {
   const first = key === "support" ? "Want to sit together? Open Together → Our Little Pal → Sit with me."
-    : key === "space" ? (time.trim() ? `Can we pause and check back in? My suggestion: ${time.trim()}` : "")
     : (ritual.trim() ? `Want to do our thing together? ${ritual.trim()}` : "");
   return first ? [first, note.trim()].filter(Boolean).join("\n\n") : "";
 }
@@ -57,7 +55,6 @@ export default function AtlasActions({ words, ownerId, conversationId, onNavigat
 function ActionComposer({ action, ownerId, conversationId, onNavigate }: {
   action: Action; ownerId: string; conversationId: string | null; onNavigate: (href: string) => void;
 }) {
-  const [time, setTime] = useState("");
   const [ritual, setRitual] = useState("");
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -68,7 +65,7 @@ function ActionComposer({ action, ownerId, conversationId, onNavigate }: {
     session.current = current;
     return () => current?.close();
   }, [ownerId, conversationId]);
-  const message = atlasActionMessage(action.key, time, ritual, note);
+  const message = atlasActionMessage(action.key, ritual, note);
   const locked = status === "sending" || status === "sent";
   return <>
     {action.key === "support" ? <div className={styles.atlasFieldActions}>
@@ -85,7 +82,6 @@ function ActionComposer({ action, ownerId, conversationId, onNavigate }: {
       finally { sending.current = false; }
     }}>
       <fieldset disabled={locked}>
-        {action.key === "space" ? <label>When should we check back in?<input required value={time} maxLength={60} onChange={event => setTime(event.target.value)} placeholder="For example, tonight at 8" /></label> : null}
         {action.key === "quality-time" ? <label>What would you like to do together?<input required value={ritual} maxLength={120} onChange={event => setRitual(event.target.value)} placeholder="For example, tea and our favorite record" /></label> : null}
         <label>Add a note (optional)<textarea value={note} maxLength={300} onChange={event => setNote(event.target.value)} /></label>
       </fieldset>

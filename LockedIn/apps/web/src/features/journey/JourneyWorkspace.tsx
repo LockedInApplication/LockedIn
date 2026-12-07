@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/brandLogo";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { AtlasView } from "@/features/atlas";
+import { useAtlasPause } from "@/features/atlas/use-atlas-pause";
 import { CheckInTimeline, SessionStage } from "@/features/check-ins";
 import { ConversationLibrary } from "@/features/conversations";
 import { authClient } from "@/utils/authCLient";
@@ -92,6 +93,11 @@ export default function JourneyWorkspace() {
   const invitationBy=targetQuery.has("invitation")?"id":"token";
   const invitationManagerOpen=targetQuery.get("invitations")==="manage";
   const lockedTogether = overview?.relationship?.isMutuallyLockedIn === true;
+  const sharedPause = useAtlasPause({
+    relationshipId: overview?.relationship?.id, ownerId: overview?.user.id,
+    enabled: lockedTogether && (activeView === "home" || activeView === "atlas"),
+    revisionSignal: quietRevision, onExpired,
+  });
   const fromOurWeek = lockedTogether && targetQuery.get("from") === ourWeekSource;
   const memoryHash = activeView === "memories" ? workspaceUrl.hash : "";
   const memoryPlanId = planMemoryTarget(memoryHash);
@@ -348,6 +354,8 @@ export default function JourneyWorkspace() {
             memories={memories} letter={{ notes, busy, onBusy: setBusy, onDirty: setDirty }}
             revision={quietRevision + roomRevision} onExpired={onExpired}
             onNavigate={openWorkspaceDestination} confirmLeave={() => !busy && confirmDiscard()}>
+            {sharedPause.snapshot?.pause && sharedPause.snapshot.pause.status !== "completed" ?
+              <button type="button" onClick={() => openWorkspaceDestination("/journey?view=atlas&word=space")}>Open your shared pause</button> : null}
             {chatId && overview.lockIn && overview.lockIn.state !== "locked"
               ? <DirectLockIn userId={overview.user.id} conversationId={chatId} state={overview.lockIn} inTogether onRefresh={requestQuietRefresh}/>
               : null}
@@ -401,6 +409,7 @@ export default function JourneyWorkspace() {
           <AtlasView
             key={`${targetWord??"default"}:${targetChapter??"current"}`}
             actionChat={lockedTogether ? { ownerId: overview.user.id, conversationId: chatId, onNavigate: openWorkspaceDestination } : undefined}
+            sharedPause={sharedPause}
             initialWordKey={targetWord}
             targetChapterId={targetChapter}
             words={overview.atlas.words}

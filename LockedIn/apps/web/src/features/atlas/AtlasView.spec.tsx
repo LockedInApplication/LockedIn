@@ -27,6 +27,16 @@ function render(value: AtlasWord) {
 }
 
 describe("completed Atlas chapters", () => {
+  it("does not leave Support actions visible when the selected landmark is Space", () => {
+    const space = { ...word, key: "space", title: "Space", versionCount: 0, previousDefinitions: [] };
+    const html = renderToStaticMarkup(createElement(AtlasView, {
+      words: [word, space], initialWordKey: "space", relationshipId: "relationship-1", partnerName: "Partner",
+      busy: false, runAction: async () => {},
+      actionChat: { ownerId: "owner", conversationId: "chat", onNavigate: () => {} },
+    }));
+    expect(html).not.toContain("Sit with me");
+    expect(html).not.toContain("Pause and come back");
+  });
   it.each([
     { key: "space", title: "Space", prompt: "When has time alone helped you feel closer?" },
     { key: "quality-time", title: "Quality time", prompt: "When did an ordinary moment together feel special?" },

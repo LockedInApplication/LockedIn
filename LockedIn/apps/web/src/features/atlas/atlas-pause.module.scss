@@ -1,0 +1,47 @@
+.card {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.15rem, 4vw, 2.5rem);
+  background: linear-gradient(135deg, #e9f2e7 0%, #f7faf5 90%);
+  color: #21192a;
+  border: 1px solid #cbd9c8;
+  border-radius: 1.25rem;
+}
+.card header { display: grid; gap: .45rem; }
+.card p, .card h2 { margin: 0; }
+.card h2 { font: 600 clamp(1.8rem, 5vw, 2.75rem)/1.1 var(--font-serif); }
+.kicker { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; color: #405444; }
+.statusPanel {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  background: #ffffffae;
+  border: 1px solid #cbd9c8;
+  border-radius: 1rem;
+}
+.statusPanel blockquote { margin: 0; padding-inline-start: .75rem; border-inline-start: 2px solid #91a590; white-space: pre-wrap; overflow-wrap: anywhere; }
+.markers { display: flex; justify-content: center; gap: 1rem; padding: .5rem; }
+.markers span { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #7d9b7e; }
+.markers span + span { background: #a38db8; }
+.markers [data-ready="true"] { outline: 2px solid #40364c; outline-offset: 3px; }
+.actions, .options { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.actions button, .actions a, .card [role="alert"] button {
+  color: #2e2537;
+  background: #fff;
+  border: 1px solid #b5c3b3;
+  border-radius: .75rem;
+  font: inherit;
+  font-weight: 650;
+  padding: .6rem .85rem;
+  min-height: 44px;
+}
+.actions button:first-child, .actions a { background: #344b3a; color: white; border-color: #344b3a; }
+.actions button:disabled { opacity: .55; }
+.card :focus-visible { outline: 2px solid #514166; outline-offset: 3px; }
+.composer, .composer fieldset { display: grid; gap: .8rem; min-inline-size: 0; }
+.composer fieldset { border: 0; margin: 0; padding: 0; }
+.composer legend { font-weight: 650; margin-bottom: .45rem; }
+.composer label { display: grid; gap: .3rem; }
+.options label { display: flex; align-items: center; padding: .45rem .65rem; border: 1px solid #b5c3b3; border-radius: .75rem; }
+.composer textarea, .composer input[type="datetime-local"] { padding: .55rem; border-radius: .5rem; border: 1px solid #aab9a7; background: #fff; color: inherit; font: inherit; max-inline-size: 100%; }
+.composer textarea { min-height: 4.5rem; resize: vertical; }

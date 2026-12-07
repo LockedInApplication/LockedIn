@@ -11,14 +11,13 @@ const render = (words: AtlasWord[]) => renderToStaticMarkup(<AtlasActions words=
 it("only offers actions for landmarks with a shared meaning", () => {
   expect(render([word])).toBe("");
   const html = render([{ ...word, versionCount: 1, previousDefinitions: [{ id: "saved", definition: "Say when you’ll return", sharedAt: "2026-12-07" }] }]);
-  expect(html).toContain("Pause and come back");
+  expect(html).toBe("");
   expect(html).not.toContain("Sit with me");
   expect(html).not.toContain("Send invitation in chat");
 });
 
 it("builds a message from the action and optional note, not Atlas reflections", () => {
-  expect(atlasActionMessage("support", "", "", "")).toContain("Our Little Pal → Sit with me");
-  expect(atlasActionMessage("space", " ", "", "A note")).toBe("");
-  expect(atlasActionMessage("space", "8 PM", "", "I need a minute.")).toContain("8 PM\n\nI need a minute.");
-  expect(atlasActionMessage("quality-time", "", "  ", "")).toBe("");
+  expect(atlasActionMessage("support", "", "")).toContain("Our Little Pal → Sit with me");
+  expect(atlasActionMessage("quality-time", "Tea", "A note")).toContain("Tea\n\nA note");
+  expect(atlasActionMessage("quality-time", "  ", "")).toBe("");
 });

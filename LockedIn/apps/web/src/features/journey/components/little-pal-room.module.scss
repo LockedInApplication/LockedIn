@@ -35,6 +35,70 @@
 .panel, .dates > div, .room .dates > button { padding: 1rem; border: 1px solid var(--member-divider); border-radius: 1rem; overflow-wrap: anywhere; }
 .panel { display: grid; gap: .65rem; background: var(--paper); }
 .settingsPanel { scroll-margin-block-start: 5.5rem; }
+.cushionPanel { background: var(--connection-lilac, var(--paper)); }
+.cushionScene {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 1rem;
+  background: #704729;
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+}
+.cushionFoxPath {
+  position: absolute;
+  left: 24%;
+  bottom: 8%;
+  width: 34%;
+  aspect-ratio: 1;
+  &[data-pose="walking"] { animation: pookie-cross-quilt 2s linear both; }
+  &[data-pose="asleep"] { transform: translate(32%, -3%); }
+}
+.cushionFoxPose {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: url('/little-pal/pookie-walk.webp') 0 0 / 300% 200% no-repeat;
+}
+.cushionFoxPath[data-pose="walking"] .cushionFoxPose { animation: pookie-poses 2s steps(1, end) both; }
+.cushionFoxPath[data-pose="asleep"] .cushionFoxPose { background-position: 100% 100%; }
+@keyframes pookie-cross-quilt {
+  0%, 12% { transform: translate(0, 0); }
+  64%, 100% { transform: translate(32%, -3%); }
+}
+@keyframes pookie-poses {
+  0% { background-position: 0 0; }
+  13% { background-position: 50% 0; }
+  23% { background-position: 100% 0; }
+  33% { background-position: 0 100%; }
+  43% { background-position: 50% 0; }
+  53% { background-position: 100% 0; }
+  62% { background-position: 0 100%; }
+  69% { background-position: 50% 100%; }
+  83%, 100% { background-position: 100% 100%; }
+}
+.cushionYours, .cushionPartner {
+  position: absolute;
+  bottom: 9%;
+  width: 20%;
+  aspect-ratio: 1.65;
+  border-radius: 32% 29% 31% 34%;
+  border: 2px solid #fff9;
+  box-shadow: inset 0 0 0 4px #fff3, 0 6px 12px #321b2366;
+  animation: cushion-land .7s cubic-bezier(.2,.72,.26,1) both;
+}
+.cushionYours { left: 9%; background: #bc9ac2; --cushion-angle: -10deg; }
+.cushionPartner { right: 9%; background: #bdc992; --cushion-angle: 10deg; }
+@keyframes cushion-land {
+  0% { opacity: 0; transform: translateY(-35%) rotate(var(--cushion-angle)) scale(.82); }
+  65% { opacity: 1; transform: translateY(4%) rotate(var(--cushion-angle)) scale(1.06,.93); }
+  100% { opacity: 1; transform: rotate(var(--cushion-angle)); }
+}
+.cushionButtons { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (prefers-reduced-motion: reduce) {
+  .cushionFoxPath[data-pose="walking"], .cushionFoxPath[data-pose="walking"] .cushionFoxPose { animation-duration: 1ms; }
+  .cushionYours, .cushionPartner { animation: none; transform: rotate(var(--cushion-angle)); }
+}
 .panel form { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
 .panel label { display: grid; gap: .35rem; max-width: 100%; }
 .panel input { max-width: 100%; border: 1px solid var(--brand-outline); border-radius: .55rem; padding: .4rem; }

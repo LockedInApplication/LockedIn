@@ -17,7 +17,7 @@ it("only offers actions for landmarks with a shared meaning", () => {
 });
 
 it("builds a message from the action and optional note, not Atlas reflections", () => {
-  expect(atlasActionMessage("support", "", "", "")).toBe("Want to sit together in Little Pal?");
+  expect(atlasActionMessage("support", "", "", "")).toContain("Our Little Pal → Sit with me");
   expect(atlasActionMessage("space", " ", "", "A note")).toBe("");
   expect(atlasActionMessage("space", "8 PM", "", "I need a minute.")).toContain("8 PM\n\nI need a minute.");
   expect(atlasActionMessage("quality-time", "", "  ", "")).toBe("");

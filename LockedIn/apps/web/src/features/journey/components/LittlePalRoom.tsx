@@ -7,6 +7,7 @@ import { JourneyApiError, journeyRequest } from "../journey.client";
 import { refreshLittlePalConflict } from "./little-pal-conflict";
 import styles from "./little-pal-room.module.scss";
 import LittlePalGame from "./LittlePalGame";
+import LittlePalCushions from "./LittlePalCushions";
 
 type Adoption = { name: string; version: number; yours: boolean };
 type Space = {
@@ -65,9 +66,9 @@ function summaries(space: Space, plans: SimplePlan[], now: Date) {
   return { next, count: Number.isInteger(count) && count >= 0 ? count : null };
 }
 
-export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId }: {
+export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId, openCushions = false }: {
   ownerId: string; relationshipId: string; plans: SimplePlan[]; letter: ReactNode; onExpired: () => void;
-  openGame?: boolean; gameAlertId?: string;
+  openGame?: boolean; gameAlertId?: string; openCushions?: boolean;
 }) {
   const [showLetter, setShowLetter] = useState(false);
   const [openedLetter, setOpenedLetter] = useState(false);
@@ -76,6 +77,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   const settingsPanel = useRef<HTMLElement>(null);
   const [day, setDay] = useState("");
   const [greeting, setGreeting] = useState(false);
+  const [showCushions, setShowCushions] = useState(openCushions);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [revoked, setRevoked] = useState(false);
@@ -164,14 +166,16 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   return <section className={styles.room}>
     <header><div><p className={styles.eyebrow}>Our Little Pal</p><h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1></div>
       <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button></header>
-    <div className={styles.scene}>
+    {value.pet ? showCushions ? <LittlePalCushions endpoint={endpoint} ownerId={ownerId} name={value.pet.name} onExpired={onExpired} />
+      : <button type="button" onClick={() => setShowCushions(true)}>Sit with me</button> : null}
+    {!(value.pet && showCushions) ? <div className={styles.scene}>
       {value.pet ? <button className={styles.fox} aria-label={`Say hello to ${value.pet.name}`} onClick={() => setGreeting(true)}>
         <img alt="" src="/little-pal/fox.jpg" />
         <img alt="" className={styles.awake} data-awake={greeting} src="/little-pal/awake.jpg" />
         {greeting ? <span aria-hidden="true">♥</span> : null}
       </button> : <img alt="A cozy den waiting for your fox" src={`/little-pal/${artwork}.jpg`} />}
       <button ref={envelope} className={styles.envelope} aria-label="Open Together notes" aria-expanded={showLetter} onClick={openLetter}>✉</button>
-    </div>
+    </div> : null}
     {value.pet && <LittlePalGame key={gameAlertId} endpoint={endpoint + "/connect-four"} ownerId={ownerId} openFromAlert={openGame}
       onFed={() => setGreeting(true)} />}
     {failure ? <p role="alert">{failure}</p> : null}

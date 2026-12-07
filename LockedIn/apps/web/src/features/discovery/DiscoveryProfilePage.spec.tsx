@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import DiscoveryProfilePage from "./DiscoveryProfilePage";
 
-const flags = vi.hoisted(() => ({ paused: true, locked: true }));
+const flags = vi.hoisted(() => ({ paused: true, locked: true, photos: false }));
 
 vi.mock("./DiscoveryShell", () => ({
   default: ({ children }: { children: ReactNode }) => children,
   useDiscovery: () => ({
     userId: "owner", busy: false, dirty: false,
-    me: { canDiscover: !flags.locked, canManageProfile: true, discoveryLockedIn: flags.locked, areas: [] },
+    me: { canDiscover: !flags.locked, canManageProfile: true, discoveryLockedIn: flags.locked, areas: [], photos: { enabled: flags.photos, configured: flags.photos } },
   }),
 }));
 
@@ -34,4 +34,11 @@ it.each([
   expect(html).toContain("Published preview");
   if (action) expect(html).toContain(`>${action}</button>`);
   else expect(html).not.toContain("Resume visibility");
+});
+
+it.each([true, false])("shows the photo management shortcut on the published preview when available (%s)", (enabled) => {
+  flags.photos = enabled;
+  const html = renderToStaticMarkup(<DiscoveryProfilePage/>);
+  expect(html).toContain("Published preview");
+  expect(html.includes(">Manage profile photos</button>")).toBe(enabled);
 });

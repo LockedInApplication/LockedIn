@@ -18,6 +18,7 @@ function ProfileEditor(){
   const [backStep,setBackStep]=useState<"draft"|"matching"|null>(null);
   const setupHeading=useRef<HTMLHeadingElement>(null);
   const visibilityControls=useRef<HTMLDivElement>(null);
+  const [focusPhotos,setFocusPhotos]=useState(false);
   const hasProfile=!!own.value;
   useEffect(()=>{
     if (!hasProfile || manageMatching || window.location.hash!==`#${discoveryVisibilityAnchor}`) return;
@@ -44,6 +45,13 @@ function ProfileEditor(){
   useEffect(()=>{
     if(guided)setupHeading.current?.focus();
   },[guided,step]);
+  useEffect(()=>{
+    if(!focusPhotos||viewing)return;
+    const heading=document.getElementById("discovery-photos-heading");
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:"start"});
+    setFocusPhotos(false);
+  },[focusPhotos,viewing]);
   if(guided&&own.value){
     const stepNumber=step==="draft"?1:step==="matching"?2:me.matching?3:2;
     const total=me.matching?3:2;
@@ -86,7 +94,7 @@ function ProfileEditor(){
           {paused?"Resume visibility":"Pause discovery"}
         </button>:null}
         {published&&canManage?<button type="button" className={styles.primary} disabled={busy||dirty} onClick={()=>setEditing(viewing)}>{viewing?"Edit profile":"View published profile"}</button>:null}
-        {!viewing&&hasPhotoEditor?<button type="button" onClick={()=>{const target=document.getElementById("discovery-photos-heading");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start"});}}>Manage photos</button>:null}
+        {hasPhotoEditor?<button type="button" disabled={busy} onClick={()=>{setEditing(true);setFocusPhotos(true);}}>Manage profile photos</button>:null}
         {me.matching&&(me.canDiscover||me.matching.complete)||me.hasSavedMatchingSettings?<button type="button" disabled={busy||dirty} onClick={()=>setManageMatching(true)}>Manage matching preferences</button>:null}
       </div>
     </div>

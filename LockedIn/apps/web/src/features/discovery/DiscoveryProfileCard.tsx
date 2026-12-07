@@ -8,8 +8,8 @@ import common from "./discovery.module.scss";
 import styles from "./discovery-profile-card.module.scss";
 import { familyOptions, heightLabel, petOptions, photoPrompts, profileAnswers, writtenPrompts, type ProfileReply } from "./discovery-prompt";
 
-export default function DiscoveryProfileCard({ profile, area, photoIds = [], photoFirst = false, ownerPreview = false, onReply, children }: {
-  profile: DiscoveryProfileInput; area?: string; photoIds?: string[]; photoFirst?: boolean; ownerPreview?: boolean; onReply?: (target: ProfileReply) => void; children?: ReactNode;
+export default function DiscoveryProfileCard({ profile, area, photoIds = [], photoFirst = false, ownerPreview = false, compact = false, primaryAction, onReply, children }: {
+  profile: DiscoveryProfileInput; area?: string; photoIds?: string[]; photoFirst?: boolean; ownerPreview?: boolean; compact?: boolean; primaryAction?: ReactNode; onReply?: (target: ProfileReply) => void; children?: ReactNode;
 }) {
   const photos = photoIds.slice(0, 3);
   const answers = profileAnswers(profile);
@@ -48,6 +48,12 @@ export default function DiscoveryProfileCard({ profile, area, photoIds = [], pho
       {profile.pace ? <div><h3>Communication pace</h3><p className={common.quote}>{profile.pace}</p></div> : null}
   </>;
 
+  if (compact) return <div className={`${styles.ownerPreview} ${styles.compact}`} data-has-photos={photos.length > 0 || undefined}>
+    <div className={`${styles.ownerDetails} ${styles.compactHeading}`}>{identity}{intention}{primaryAction}</div>
+    {photos.length ? <PublishedPhotos photos={photos} profile={profile} fallback={avatar} onReply={onReply}/> : null}
+    <div className={styles.ownerDetails}>{details}{answers.map(answerCard)}{children}</div>
+  </div>;
+
   if (ownerPreview) return <div className={styles.ownerPreview} data-has-photos={photos.length > 0 || undefined}>
     <div className={styles.ownerDetails}>{identity}{intention}{details}{answers.map(answerCard)}{children}</div>
     {photos.length ? <PublishedPhotos photos={photos} profile={profile} fallback={avatar}/> : null}
@@ -67,7 +73,7 @@ export default function DiscoveryProfileCard({ profile, area, photoIds = [], pho
   </div>;
 }
 
-function PublishedPhotos({ photos, profile, fallback }: { photos: string[]; profile: DiscoveryProfileInput; fallback: ReactNode }) {
+function PublishedPhotos({ photos, profile, fallback, onReply }: { photos: string[]; profile: DiscoveryProfileInput; fallback: ReactNode; onReply?: (target: ProfileReply) => void }) {
   const [index, setIndex] = useState(0);
   const active = Math.min(index, photos.length - 1);
   const photoId = photos[active];
@@ -85,5 +91,6 @@ function PublishedPhotos({ photos, profile, fallback }: { photos: string[]; prof
           aria-pressed={i === active} onClick={() => setIndex(i)}>{i + 1}</button>)}
       </div> : null}
     </div>
+    {onReply ? <button type="button" onClick={() => onReply({ photo: photoId })}>Reply to photo {active + 1}</button> : null}
   </section>;
 }

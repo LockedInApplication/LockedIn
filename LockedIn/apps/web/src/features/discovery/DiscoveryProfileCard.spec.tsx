@@ -7,6 +7,16 @@ const draftPhoto = "00000000-0000-4000-8000-000000000000";
 const publishedPhotos = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
 const profile: DiscoveryProfileInput = { publicName: "Sam", avatarPreset: "sun", bio: "Hello", intention: "LONG_TERM", interests: ["Reading"], pace: null, areaId: "new-york", photoIds: [draftPhoto] };
 
+it("keeps conversation and active-photo replies accessible in the compact Discover card", () => {
+  const html = renderToStaticMarkup(<DiscoveryProfileCard compact profile={profile} photoIds={publishedPhotos}
+    primaryAction={<button>Start a conversation</button>} onReply={() => {}}/>);
+  expect(html.indexOf("<h2>Sam</h2>")).toBeLessThan(html.indexOf("Start a conversation"));
+  expect(html.indexOf("Start a conversation")).toBeLessThan(html.indexOf("Reply to photo 1"));
+  expect(html).toContain('aria-label="Show photo 2"');
+  expect(html).not.toContain(publishedPhotos[1]);
+  expect(html).not.toContain(draftPhoto);
+});
+
 it("interleaves the supplied photos without rendering draft IDs", () => {
   const html = renderToStaticMarkup(<DiscoveryProfileCard profile={profile} area="New York" photoIds={publishedPhotos}/>);
   expect(html).toContain(`src="/api/discovery/photos/${publishedPhotos[0]}/media"`);

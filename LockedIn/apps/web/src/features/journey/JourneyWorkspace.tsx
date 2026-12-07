@@ -400,6 +400,7 @@ export default function JourneyWorkspace() {
         ) : activeView === "atlas" ? (
           <AtlasView
             key={`${targetWord??"default"}:${targetChapter??"current"}`}
+            actionChat={lockedTogether ? { ownerId: overview.user.id, conversationId: chatId, onNavigate: openWorkspaceDestination } : undefined}
             initialWordKey={targetWord}
             targetChapterId={targetChapter}
             words={overview.atlas.words}

@@ -66,7 +66,10 @@
 }
 .compact { row-gap: 1rem; }
 .compactHeading { justify-items: start; }
-.compact .ownerPhotoFrame { max-block-size: 18rem; }
+.compact .ownerPhotoFrame {
+  aspect-ratio: 4 / 5;
+  max-block-size: 22rem;
+}
 .compact .ownerGallery > button { justify-self: start; }
 @media (min-width: 1050px) {
   .compact[data-has-photos] { grid-template-rows: auto 1fr; }

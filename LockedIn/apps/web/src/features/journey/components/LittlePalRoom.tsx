@@ -170,7 +170,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
     {failure ? <p role="alert">{failure}</p> : null}
     {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>
       : <LittlePalAdoption proposal={value.adoptionProposal} version={value.adoptionVersion} busy={busy} save={save} />}
-    <button className={styles.primary} aria-expanded={showLetter} onClick={openLetter}>Leave a little note</button>
+    <button className={styles.noteAction} aria-expanded={showLetter} onClick={openLetter}>Leave a little note</button>
     {openedLetter ? <section hidden={!showLetter} aria-label="Together notes">
       <button type="button" onClick={() => { setShowLetter(false); envelope.current?.focus(); }}>Close notes</button>
       {letter}

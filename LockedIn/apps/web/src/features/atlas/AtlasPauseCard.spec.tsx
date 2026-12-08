@@ -8,7 +8,7 @@ const proposed = {
   note: "Let’s talk after dinner.", proposalIsYours: false, youReady: false, partnerReady: false, completedAt: null,
 } as const;
 function render(pause: PauseSnapshot["pause"], chatHref: string | null = "/messages/chat") {
-  return renderToStaticMarkup(<AtlasPauseCard ownerId="owner" chatHref={chatHref}
+  return renderToStaticMarkup(<AtlasPauseCard chatHref={chatHref}
     state={{ snapshot: { revision: 1, eligible: true, pause }, pending: false, error: "", submit: async () => true, refresh: () => {} }} />);
 }
 
@@ -25,4 +25,11 @@ it("keeps chat out of the pause until both people are ready", () => {
   const completed = { ...paused, status: "completed", partnerReady: true, completedAt: proposed.proposedCheckInAt } as const;
   expect(render(completed)).toContain("Open Together chat");
   expect(render(completed, null)).not.toContain("Open Together chat");
+});
+
+it("shows the bridge while keeping readiness readable and the card silent", () => {
+  const html = render({ ...proposed, status: "paused", youReady: true });
+  expect(html).toContain("/atlas/field-bridge.webp");
+  expect(html).toContain("You’re ready.");
+  expect(html).not.toContain("Play two soft taps");
 });

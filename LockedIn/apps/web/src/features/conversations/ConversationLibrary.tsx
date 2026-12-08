@@ -15,6 +15,8 @@ export type ConversationLibraryProps = {
   onWithdraw: () => void;
   onContinue?: () => void;
 };
+type Preview = { kind: "topic"; pack: ConversationPack } | { kind: "either" };
+
 export default function ConversationLibrary({
   packs,
   selection,
@@ -25,41 +27,44 @@ export default function ConversationLibrary({
   onWithdraw,
   onContinue,
 }: ConversationLibraryProps) {
-  const [preview, setPreview] = useState<ConversationPack | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const libraryHeading = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<string | null>(null);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (preview) {
       heading.current?.focus();
-    } else if (returnTo.current)
-      section.current
-        ?.querySelector<HTMLButtonElement>(returnTo.current)
-        ?.focus({ preventScroll: true });
+    } else if (returnTo.current) {
+      const trigger = section.current?.querySelector<HTMLButtonElement>(returnTo.current);
+      (trigger && !trigger.disabled ? trigger : libraryHeading.current)?.focus();
+      returnTo.current = null;
+    }
   }, [preview]);
   const partner = selection?.partnerChoice,
     own = selection?.ownChoice;
   const suggested = packs.find(pack => pack.key === partner?.packKey);
-  const topics = partner?.submitted && canStart && suggested ? packs.filter(pack => pack.key !== suggested.key) : packs;
+  const featured = partner?.submitted && canStart ? suggested : undefined;
+  const topics = featured ? packs.filter(pack => pack.key !== featured.key) : packs;
   const pickedKey = own?.submitted ? own.packKey : currentPackKey;
   const hasPickedTopic = packs.some(pack => pack.key === pickedKey);
   const focusHeading = !hasPickedTopic && !own?.submitted;
-  function openTopic(pack: ConversationPack, source: "suggestion" | "list") {
-    returnTo.current = source === "suggestion" ? "[data-review-suggestion]" : `[data-topic="${CSS.escape(pack.key)}"]`;
-    setPreview(pack);
+  function openTopic(pack: ConversationPack) {
+    returnTo.current = `[data-preview-key="${CSS.escape(pack.key)}"]`;
+    setPreview({ kind: "topic", pack });
   }
   const name = (key: string | null) =>
     key === null
       ? "Either conversation"
       : (packs.find((p) => p.key === key)?.title ?? "Unavailable topic");
 
-  function topicButton(pack: ConversationPack, source: "suggestion" | "list") {
-    const isSuggestion = source === "suggestion";
-    const picked = pack.key === pickedKey && (!isSuggestion || canStart);
+  function topicButton(pack: ConversationPack) {
+    const picked = pack.key === pickedKey;
     return <button key={pack.key} className={styles.topic} type="button"
       id={picked ? conversationTopicAnchor : undefined} data-picked={picked || undefined}
-      data-topic={isSuggestion ? undefined : pack.key} data-review-suggestion={isSuggestion || undefined}
-      disabled={busy || (isSuggestion && !canStart)} onClick={() => openTopic(pack, source)}>
+      data-preview-key={pack.key} data-topic={pack.key} data-tone={pack.accent}
+      disabled={busy} onClick={() => openTopic(pack)}>
+      <span className={styles.topicGlyph} aria-hidden="true">{pack.icon}</span>
       <span>
         {picked ? <span className={styles.pickLabel}>{own?.submitted ? "Your pick" : "Current conversation"}</span> : null}
         <strong>{pack.title}</strong>
@@ -69,32 +74,54 @@ export default function ConversationLibrary({
     </button>;
   }
 
-  if (preview)
+  if (preview) {
+    const pack = preview.kind === "topic" ? preview.pack : null;
     return (
       <ConversationTopicPreview
-        pack={preview}
+        pack={pack}
+        matching={Boolean(pack && partner?.submitted && partner.packKey === pack.key)}
+        partnerName={partner?.name}
+        partnerTopic={partner?.submitted ? suggested?.title : undefined}
         canStart={canStart}
         busy={busy}
         headingRef={heading}
         onBack={() => setPreview(null)}
-        onSuggest={() => onStart(preview.key)}
+        onChoose={onStart}
       />
     );
+  }
   return (
     <section
       ref={section}
-      className={styles.library}
+      className={`${styles.library} ${styles.collection}`}
       aria-label="Conversation topics"
     >
-      <h2 id={focusHeading ? conversationTopicAnchor : undefined} tabIndex={focusHeading ? -1 : undefined}>Pick a topic</h2>
-      <p>Suggest a topic to {partner?.name ?? "your partner"}. You’ll each answer privately once you agree.</p>
-      {partner?.submitted ? (
+      <header className={styles.collectionIntro}>
+        <p className={styles.eyebrow}>Check-in topics</p>
+        <h2 ref={libraryHeading} id={focusHeading ? conversationTopicAnchor : undefined} tabIndex={-1}>What’s on your mind?</h2>
+        <p>Choose something to talk through together. You’ll each answer privately once you agree.</p>
+      </header>
+      {featured && partner ? (
+        <aside className={styles.featured} aria-label="Partner’s suggestion">
+          <div className={styles.featureCopy}>
+            <p className={styles.eyebrow}><span className={styles.partnerInitial} aria-hidden="true">{Array.from(partner.name.trim())[0]?.toLocaleUpperCase() || "?"}</span>{partner.name} suggested</p>
+            <h3>{featured.title}</h3>
+            <p>{featured.description}</p>
+            {featured.key === pickedKey ? <span className={styles.pickLabel}>{own?.submitted ? "Your pick" : "Current conversation"}</span> : null}
+            <button type="button" className={styles.primary}
+              id={featured.key === pickedKey ? conversationTopicAnchor : undefined}
+              data-picked={featured.key === pickedKey || undefined} data-review-suggestion data-preview-key={featured.key}
+              disabled={busy} onClick={() => openTopic(featured)}>
+              Preview topic <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <div className={styles.contours} aria-hidden="true"><span>{featured.icon}</span></div>
+        </aside>
+      ) : partner?.submitted && !suggested ? (
         <aside className={styles.suggestion}>
           <span className={styles.kicker}>{partner.name} suggested</span>
-          {suggested ? topicButton(suggested, "suggestion") : <>
-            <h3>{name(partner.packKey)}</h3>
-            {partner.packKey === null ? <p>They’re happy for you to choose a topic.</p> : null}
-          </>}
+          <h3>{name(partner.packKey)}</h3>
+          {partner.packKey === null ? <p>They’re happy for you to choose a topic.</p> : null}
         </aside>
       ) : null}
       {own?.submitted ? (
@@ -128,16 +155,17 @@ export default function ConversationLibrary({
       ) : null}
       {topics.length ? <><h3>Explore topics</h3>
       <div className={styles.topics}>
-        {topics.map(pack => topicButton(pack, "list"))}
+        {topics.map(topicButton)}
       </div></> : null}
-      <button
-        type="button"
-        className={styles.secondary}
-        disabled={busy || !canStart}
-        onClick={() => onStart(null)}
-      >
-        Either works for me
-      </button>
+      <div className={styles.either}>
+        <div><strong>Let your partner’s topic lead</strong><p>
+          {featured ? `If you’re flexible, you can go with “${featured.title}”.` : "Your choice won’t name a topic. One of you still needs to pick one."}
+        </p></div>
+        <button type="button" data-preview-either className={styles.secondary} disabled={busy || !canStart}
+          onClick={() => { returnTo.current = "[data-preview-either]"; setPreview({ kind: "either" }); }}>
+          Either works for me
+        </button>
+      </div>
       <p className={styles.privacy}>
         Your answers begin privately. Sharing them is a separate choice.
       </p>

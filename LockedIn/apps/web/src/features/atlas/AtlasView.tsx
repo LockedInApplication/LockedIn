@@ -92,7 +92,7 @@ export default function AtlasView({
       {actionChat && sharedPause && selectedWord.key === "space" &&
         (selectedWord.chapter?.status === "SHARED" && !!selectedWord.chapter.sharedDefinition ||
           selectedWord.previousDefinitions?.some(entry => !!entry.definition)) ?
-        <AtlasPauseCard key={`${actionChat.ownerId}:${relationshipId}`} state={sharedPause} ownerId={actionChat.ownerId}
+        <AtlasPauseCard key={`${actionChat.ownerId}:${relationshipId}`} state={sharedPause}
           chatHref={actionChat.conversationId ? togetherChatHref(actionChat.conversationId) : null} /> : null}
       {!targetClosed && targetChapterId && (selectedWord.chapter?.id===targetChapterId && selectedWord.chapter.status==="SHARED" || selectedWord.previousDefinitions?.some(c=>c.id===targetChapterId)) ? createPortal(
         <AtlasChapterDialog chapterId={targetChapterId} wordTitle={selectedWord.title} onClose={()=>setTargetClosed(true)}/>,document.body,

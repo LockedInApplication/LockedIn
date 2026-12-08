@@ -194,20 +194,103 @@ it("falls back to the next accepted plan when a check-in is waiting and leaves t
   });
 });
 
-it("links Shared progress to the chosen conversation without making the milestones interactive", () => {
-  const html = renderToStaticMarkup(<SharedJourneyPath session={null} historyCount={0} partnerName="Jordan" onViewConversations={() => {}} />);
-  expect(html).toContain('href="/journey?view=conversations#your-topic"');
+function renderCheckInTrail(state: Partial<JourneyOverview> = {}) {
+  return renderToStaticMarkup(<SharedJourneyPath overview={{ ...overview, ...state }} busy={false} onNavigate={() => {}} onFocusCurrent={() => {}} />);
+}
+
+it("puts an actionable topic link below an illustrated trail of five read-only stops", () => {
+  const html = renderCheckInTrail();
+  expect(html).toContain("/check-ins/field-trail.webp");
+  expect(html).toMatch(/href="\/journey\?view=conversations#your-topic"[^>]*>Choose a topic/);
   expect(html).toContain('aria-labelledby="journey-map-title"');
   expect(html.match(/<a\b/g)).toHaveLength(1);
-  expect(html).toContain('viewBox="0 0 600 760" aria-hidden="true"');
-  const paths = [...html.matchAll(/<path[^>]+d="([^"]+)"/g)].map(match => match[1]);
-  expect(paths).toHaveLength(2);
-  expect(paths[0]).toBe(paths[1]);
-  expect(html).toContain('stroke-dashoffset="85"');
-  expect(html.match(/<li\b/g)).toHaveLength(6);
+  expect(html.match(/<li\b/g)).toHaveLength(5);
   expect(html.match(/aria-current="step"/g)).toHaveLength(1);
   expect(html).toContain("Reflect privately");
   expect(html).not.toMatch(/<(button|input)\b/);
+});
+
+it("preserves choice review when the partners picked different topics", () => {
+  const html = renderCheckInTrail({ conversationSelection: {
+    ownChoice: { submitted: true, packKey: "support" },
+    partnerChoice: { submitted: true, packKey: "space", name: "Maya" },
+  } });
+  expect(html).toMatch(/href="\/journey\?view=conversations#your-topic"[^>]*>Review our choices/);
+});
+
+it("takes the current partner to their private reflection even if the other person already answered", () => {
+  const html = renderCheckInTrail({ session: { ...session, bothRevealed: false, ownResponse: null } });
+  expect(html).toMatch(/href="#current-action"[^>]*>Answer my questions/);
+  expect(html).toContain("Step 2 of 5");
+});
+
+it.each([
+  [2, false, "Your reflection is saved", "hasn’t finished answering yet"],
+  [3, true, "You chose what to share", "also agrees to share"],
+] as const)("keeps the trail on step %s while the partner still needs to act", (step, submitted, title, reason) => {
+  const html = renderCheckInTrail({ session: { ...session, bothRevealed: false,
+    ownResponse: { answers: { one: "PRIVATE TEXT" }, shareKeys: [], contextNotes: {}, contextShareKeys: [], revealConsented: submitted },
+    partnerState: { ...session.partnerState, submitted, revealConsented: false },
+  } });
+  expect(html).toContain(`Step ${step} of 5`);
+  expect(html).toContain(`<h3>${title}</h3>`);
+  expect(html).toContain(reason);
+  expect(html).toContain("Your answers are still private");
+  expect(html).not.toContain("PRIVATE TEXT");
+});
+
+it("identifies the mutual-sharing decision without exposing the answers", () => {
+  const html = renderCheckInTrail({ session: { ...session, bothRevealed: false,
+    ownResponse: { answers: { one: "PRIVATE TEXT" }, shareKeys: [], contextNotes: {}, contextShareKeys: [], revealConsented: false },
+  } });
+  expect(html).toContain("Step 3 of 5");
+  expect(html).toMatch(/href="#current-action"[^>]*>Review sharing choices/);
+  expect(html).not.toContain("PRIVATE TEXT");
+});
+
+it("links a shared check-in to the existing plan form and keeps another topic available", () => {
+  const html = renderCheckInTrail({ session });
+  expect(html).toMatch(/href="\/journey\?view=roadmap#step-propose"[^>]*>Suggest a next step/);
+  expect(html).toContain("Pick another topic");
+});
+
+it("anchors the trail to a real revisit and shows completion once both reflected", () => {
+  const nextStep: JourneySession["nextSteps"][number] = {
+    id: "walk/1", title: "Go for a walk", details: null, targetDate: null, status: "ACCEPTED",
+    reflectionAvailable: true, reflectionOpensAt: null, proposedByCurrentUser: true, proposedByName: "Devon",
+    ownReflection: null, partnerReflection: { submitted: false, outcome: null },
+  };
+  const html = renderCheckInTrail({ session: { ...session, nextSteps: [nextStep] } });
+  expect(html).toMatch(/href="\/journey\?view=roadmap#step-walk%2F1"[^>]*>Reflect on this step/);
+  const complete = renderCheckInTrail({ session: { ...session, nextSteps: [{ ...nextStep,
+    ownReflection: { outcome: "DONE", note: null }, partnerReflection: { submitted: true, outcome: "DONE" },
+  }] } });
+  expect(complete).toContain("Check-in complete");
+  expect(complete).not.toContain('aria-current="step"');
+  expect(complete).toContain("Pick another topic");
+  const awaitingSuggestion = renderCheckInTrail({ session: { ...session,
+    nextSteps: [{ ...nextStep, ownReflection: { outcome: "DONE", note: null }, partnerReflection: { submitted: true, outcome: "DONE" } }],
+    proposals: [{ id: "new-idea", title: "Another walk", details: null, targetDate: null, proposedByCurrentUser: true, proposedByName: "Devon" }],
+  } });
+  expect(awaitingSuggestion).toMatch(/href="\/journey\?view=roadmap#step-new-idea"[^>]*>View your suggestion/);
+  expect(awaitingSuggestion).not.toContain("Check-in complete");
+});
+
+it("does not count an older check-in’s completed plan toward a newly shared check-in", () => {
+  const nextStep: JourneySession["nextSteps"][number] = {
+    id: "archived-step", title: "Earlier plan", details: null, targetDate: null, status: "COMPLETED",
+    reflectionAvailable: true, reflectionOpensAt: null, proposedByCurrentUser: true, proposedByName: "Devon",
+    ownReflection: { outcome: "DONE", note: null }, partnerReflection: { submitted: true, outcome: "DONE" },
+  };
+  const checkInHistory = [{ id: "older", topic: "Earlier topic", createdAt: "2026-10-01", revealedAt: "2026-10-02", alignment: [] }];
+  const recent = renderCheckInTrail({ session: { ...session, nextSteps: [nextStep] }, checkInHistory });
+  expect(recent).toContain("Step 4 of 5");
+  expect(recent).not.toContain("Check-in complete");
+  expect(recent).not.toContain("#step-archived-step");
+  const inProgress = renderCheckInTrail({ session: { ...session, status: "ACTION_CHOSEN", nextSteps: [nextStep] }, checkInHistory });
+  expect(inProgress).toContain("Step 5 of 5");
+  expect(inProgress).toMatch(/href="\/journey\?view=roadmap"[^>]*>Open Roadmap/);
+  expect(inProgress).not.toContain("#step-archived-step");
 });
 
 it("only offers the check-in handoff after mutual reveal", () => {

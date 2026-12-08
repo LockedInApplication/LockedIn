@@ -6,7 +6,6 @@ import { InvitationReview, InvitationManager } from "@/features/invitations";
 import MemberChrome from "./components/MemberChrome";
 import WorkspaceNav from "./components/WorkspaceNav";
 import SharedJourneyPath from "./components/SharedJourneyPath";
-import NextActionCard from "./components/NextActionCard";
 import { useWorkspaceNavigation, navigateWorkspaceUrl } from "./use-workspace-navigation";
 import { notificationDestination, type NotificationItem } from "@/features/notifications";
 import { useQuietRefresh } from "@/features/notifications/use-quiet-refresh";
@@ -34,7 +33,7 @@ import { ManageTogetherLink, QuietTogetherHome, TogetherWelcome } from "./compon
 import ManageTogether, { leaveTogetherDescription } from "./components/ManageTogether";
 import togetherStyles from "./components/together-home.module.scss";
 import DirectLockIn from "@/features/messaging/DirectLockIn";
-import { conversationTopicAnchor, conversationTopicHref, currentCheckInHref, discoveryVisibilityHref, ourWeekDetailHref, ourWeekSource, workspaceBack, workspaceHref } from "./journey.navigation";
+import { conversationTopicAnchor, currentCheckInHref, discoveryVisibilityHref, ourWeekDetailHref, ourWeekSource, workspaceBack, workspaceHref } from "./journey.navigation";
 import BehindThePhoto from "@/features/memories/BehindThePhoto";
 import { memoryNoteTarget } from "@/features/memories/memory-note-preview";
 import { planMemoryHref, planMemoryTarget } from "@/features/memories/plan-memory";
@@ -368,15 +367,12 @@ export default function JourneyWorkspace() {
         ) : activeView === "check-ins" ? (
           <>
             <SectionHeading title="Check-ins" detail="Answer on your own. Choose what you share, together." />
+            <SharedJourneyPath overview={overview} busy={busy} onNavigate={openWorkspaceDestination} onFocusCurrent={focusCurrentAction} />
             {checkInStage}
-            {!overview.session || overview.session.bothRevealed ? <NextActionCard overview={overview} busy={busy}
-              onNavigate={view => openWorkspaceDestination(workspaceHref(view))} onFocusCurrent={focusCurrentAction} /> : null}
             <Link className={togetherStyles.historyLink} href={workspaceHref("chapters")}
               onNavigate={event => { event.preventDefault(); openWorkspaceDestination(workspaceHref("chapters")); }}>
               Past check-ins <span aria-hidden="true">›</span>
             </Link>
-            <SharedJourneyPath session={overview.session} historyCount={overview.checkInHistory.length}
-              partnerName={overview.relationship.partner.name} onViewConversations={() => openWorkspaceDestination(conversationTopicHref)} />
           </>
         ) : activeView === "conversations" ? (<>
           <SectionHeading title="Check-in topics" />

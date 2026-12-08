@@ -1,70 +1,70 @@
+import Image from "next/image";
 import Link from "next/link";
 import styles from "@/app/journey/journey.module.scss";
+import { getCheckInTrail, trailStops } from "../journey.check-in-trail";
 import { conversationTopicHref } from "../journey.navigation";
-import type { JourneySession } from "../journey.types";
+import type { JourneyOverview } from "../journey.types";
 
-type MilestoneState = "complete" | "current" | "waiting" | "upcoming";
+const currentActionAnchor = "#current-action";
+const route = "M10 70 C18 70 22 50 30 50 S44 64 50 64 S62 47 70 47 S83 61 90 61";
 
-const stateLabels: Record<MilestoneState, string> = {
-  complete: "Complete",
-  current: "Current step",
-  waiting: "Waiting",
-  upcoming: "Up next",
-};
-const route = "M300 52 C300 105 178 96 178 174 C178 256 422 240 422 326 C422 410 178 390 178 478 C178 562 422 548 422 630 C422 690 344 704 300 724";
-// Distance along the winding SVG route at each milestone.
-const routeStops = [0, 15, 39, 63, 87, 100];
-
-export default function SharedJourneyPath({ session, historyCount, partnerName, onViewConversations }: {
-  session: JourneySession | null;
-  historyCount: number;
-  partnerName: string;
-  onViewConversations: () => void;
+export default function SharedJourneyPath({ overview, busy, onNavigate, onFocusCurrent }: {
+  overview: JourneyOverview;
+  busy: boolean;
+  onNavigate: (href: string) => void;
+  onFocusCurrent: () => void;
 }) {
-  const bothAnswered = Boolean(session?.ownResponse && session.partnerState.submitted);
-  const shared = Boolean(session?.bothRevealed);
-  const steps = session?.nextSteps ?? [];
-  const revisited = steps.length > 0 && steps.every(step => step.ownReflection && step.partnerReflection.submitted);
-  const chapters = historyCount + (shared ? 1 : 0);
+  const trail = getCheckInTrail(overview);
+  if (!trail) return null;
 
-  const milestones: { title: string; detail: string; icon: string; state: MilestoneState }[] = [
-    { title: "Connected", detail: `Your private space with ${partnerName}`, icon: "✓", state: "complete" },
-    { title: "Pick a topic", detail: session?.topic ?? "Agree on something to talk about", icon: "◎", state: session ? "complete" : "current" },
-    { title: "Reflect privately", detail: "Answer the questions on your own", icon: "✎", state: !session ? "upcoming" : bothAnswered ? "complete" : session.ownResponse ? "waiting" : "current" },
-    { title: "Choose what to share", detail: "Share only the answers you both choose to reveal", icon: "↗", state: !bothAnswered ? "upcoming" : shared ? "complete" : session?.ownResponse?.revealConsented ? "waiting" : "current" },
-    { title: "Agree on a next step", detail: "Make a plan you both want", icon: "◇", state: steps.length ? "complete" : shared ? "current" : "upcoming" },
-    { title: "Revisit together", detail: "See how your plan went", icon: "↻", state: !steps.length ? "upcoming" : revisited ? "complete" : "current" },
-  ];
-  const current = milestones.findIndex(({ state }) => state === "current" || state === "waiting");
-  const progress = routeStops[current] ?? 100;
+  function navigate(href: string) {
+    if (busy) return;
+    if (href === currentActionAnchor) onFocusCurrent();
+    else onNavigate(href);
+  }
 
   return (
     <section className={styles.journeyMap} aria-labelledby="journey-map-title">
-      <Link className={styles.journeyMapHeader} href={conversationTopicHref} aria-labelledby="journey-map-title"
-        onNavigate={event => { event.preventDefault(); onViewConversations(); }}>
+      <header className={styles.journeyMapHeader}>
         <div>
-          <h2 id="journey-map-title">Shared progress</h2>
-          <p>{chapters ? `${chapters} completed check-in${chapters === 1 ? "" : "s"}` : "Your first check-in starts with a topic."}</p>
+          <p className={styles.trailKicker}>Together / Check-ins</p>
+          <h2 id="journey-map-title">Your check-in trail</h2>
         </div>
-        <span className={styles.journeyMapChevron} aria-hidden="true">›</span>
-      </Link>
+        <p className={styles.trailConnected}><span aria-hidden="true">✓</span> Connected</p>
+      </header>
       <div className={styles.pathCanvas}>
-        <svg className={styles.pathSvg} viewBox="0 0 600 760" aria-hidden="true" focusable="false">
-          <path className={styles.pathBase} d={route} pathLength="100" />
-          <path className={styles.pathProgress} d={route} pathLength="100" strokeDashoffset={100 - progress} />
+        <Image className={styles.trailArtwork} src="/check-ins/field-trail.webp" alt="" width={1450} height={483} unoptimized />
+        <svg className={styles.pathSvg} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d={route} vectorEffect="non-scaling-stroke" />
         </svg>
-        <ol className={styles.milestoneList} role="list">
-          {milestones.map(({ title, detail, icon, state }, index) => (
-            <li key={title} data-state={state} aria-current={index === current ? "step" : undefined}>
-              <span className={styles.milestoneNode} aria-hidden="true">{state === "complete" ? "✓" : icon}</span>
-              <div className={styles.milestoneCopy}>
-                <small>{stateLabels[state]}</small>
-                <strong>{title}</strong>
-                <p>{detail}</p>
-              </div>
+        <ol className={styles.milestoneList} aria-label="Check-in steps" role="list">
+          {trailStops.map(([shortLabel, fullLabel], index) => (
+            <li key={shortLabel} data-state={index < trail.stop ? "complete" : index === trail.stop ? "current" : "upcoming"}
+              aria-current={index === trail.stop ? "step" : undefined}>
+              <span className={styles.milestoneNode} aria-hidden="true">{index < trail.stop ? "✓" : String(index + 1).padStart(2, "0")}</span>
+              <span className={styles.milestoneCopy} aria-hidden="true">{shortLabel}</span>
+              <span className={styles.trailScreenReader}>{fullLabel}{index < trail.stop ? " — complete" : ""}</span>
             </li>
           ))}
         </ol>
+      </div>
+      <div className={styles.trailAction}>
+        <div aria-live="polite">
+          <p className={styles.trailKicker}>{trail.stop === trailStops.length ? "Complete" :
+            `Step ${trail.stop + 1} of ${trailStops.length} · ${trail.waiting ? "Waiting for your partner" : trail.stop === 0 ? "Start here" : trailStops[trail.stop][1]}`}</p>
+          <h3>{trail.title}</h3>
+          <p className={styles.trailDescription}>{trail.description}</p>
+        </div>
+        <div className={styles.trailLinks}>
+          {busy ? <button className={styles.trailPrimary} disabled type="button">{trail.label}</button> :
+            <Link className={styles.trailPrimary} href={trail.href}
+              onNavigate={event => { event.preventDefault(); navigate(trail.href); }}>
+              {trail.label} <span aria-hidden="true">→</span>
+            </Link>}
+          {trail.otherTopic && !busy ? <Link className={styles.trailSecondary} href={conversationTopicHref}
+            onNavigate={event => { event.preventDefault(); navigate(conversationTopicHref); }}>{trail.otherTopic}</Link> : null}
+        </div>
+        {trail.stop === 0 ? <p className={styles.trailPrivacy}>You’ll reflect privately before choosing what to share.</p> : null}
       </div>
     </section>
   );

@@ -11,13 +11,12 @@ describe("Journey Sass extraction", () => {
   it("compiles the editorial cascade, including mobile and reduced-motion rules", () => {
     const result = compile(entrypoint);
     expect(createHash("sha256").update(result.css).digest("hex")).toBe(
-      "9caf07e941a2df30c3a65c6fc6f097a2a38fec791aab3e1efb9212de83c482ba",
+      "7e149bab54f79420442fceef202048ed7a2c27484e686bfa7e8132d4bb90b1ec",
     );
     expect([...result.css.matchAll(/@media[^\{]+/g)].map((match) => match[0].trim())).toEqual([
       "@media (max-width: 900px)", "@media (max-width: 640px)",
       "@media (max-width: 900px)", "@media (max-width: 640px)",
-      "@media (max-width: 879px)", "@media (min-width: 880px)",
-      "@media (max-width: 860px)", "@media (max-width: 650px)",
+      "@media (max-width: 860px)", "@media (max-width: 650px)", "@media (max-width: 760px)",
       "@media (prefers-reduced-motion: reduce)",
     ]);
   });

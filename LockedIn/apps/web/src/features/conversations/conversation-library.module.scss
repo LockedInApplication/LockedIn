@@ -160,6 +160,147 @@
   &:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 }
 .topicPreview { margin-block: .5rem 1.25rem; }
+.collection {
+  --collection-forest: #2c5140;
+  --collection-paper: #fffdf7;
+  --collection-sage: #e8ecdf;
+  --collection-rule: #e4dbd0;
+  max-width: 850px;
+
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    width: auto;
+    max-width: 100%;
+    padding: .55rem .85rem;
+    margin-top: .85rem;
+    border-radius: .5rem;
+    background: var(--collection-forest);
+    color: #fffaf0;
+    font-weight: 650;
+  }
+  .topics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    border: 0;
+  }
+  .topic {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .7rem;
+    min-height: 76px;
+    padding: .75rem;
+    border: 1px solid var(--collection-rule);
+    border-radius: .75rem;
+    background: var(--collection-paper);
+  }
+  .topic[data-picked] {
+    border-inline-start: 3px solid var(--brand-accent);
+    background: color-mix(in srgb, var(--brand-accent) 8%, var(--collection-paper));
+  }
+  .topic:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .topicPreview {
+    padding: clamp(1rem, 4vw, 1.55rem);
+    border-radius: .85rem;
+    border: 1px solid var(--collection-rule);
+    background: var(--collection-paper);
+  }
+}
+.collectionIntro {
+  margin-block-end: 1.2rem;
+  h2 { font-size: clamp(1.9rem, 5vw, 2.85rem); }
+  p { margin: 0; }
+}
+.collection .eyebrow {
+  font: 650 .72rem/1.45 ui-monospace, monospace;
+  letter-spacing: .105em;
+  text-transform: uppercase;
+  color: var(--collection-forest);
+  overflow-wrap: anywhere;
+}
+.featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 24%);
+  overflow: hidden;
+  border: 1px solid var(--collection-rule);
+  border-radius: .85rem;
+  background: var(--collection-sage);
+  margin-block: 1rem 1.35rem;
+}
+.featureCopy {
+  min-width: 0;
+  padding: clamp(.85rem, 3vw, 1.3rem);
+  h3 {
+    margin: .4rem 0 .35rem;
+    font: 500 clamp(1.65rem, 4.7vw, 2.4rem)/1.1 var(--font-serif);
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  p { margin: 0; }
+  .eyebrow { display: flex; align-items: center; gap: .5rem; }
+}
+.partnerInitial, .contours span, .topicGlyph { display: grid; place-items: center; }
+.partnerInitial {
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--collection-forest);
+  color: #fffaf0;
+}
+.contours {
+  display: grid;
+  place-items: center;
+  border-inline-start: 1px solid var(--collection-rule);
+  background: repeating-radial-gradient(ellipse at 52% 54%, transparent 0 11px, #2c514031 12px 13px, transparent 14px 21px);
+  span {
+    width: 3.15rem;
+    height: 3.15rem;
+    border: 1px solid var(--collection-forest);
+    border-radius: 50%;
+    background: var(--collection-sage);
+    color: var(--collection-forest);
+    font: 500 1.45rem/1 Georgia, serif;
+  }
+}
+.topicGlyph {
+  width: 2rem;
+  height: 2rem;
+  border-radius: .5rem;
+  background: var(--topic-tint, var(--collection-sage));
+  color: var(--collection-forest);
+}
+.topic[data-tone="blue"] { --topic-tint: #e8eaf2; }
+.topic[data-tone="coral"] { --topic-tint: #f3e3e0; }
+.topic[data-tone="gold"] { --topic-tint: #f4ebcc; }
+.topic[data-tone="plum"] { --topic-tint: #ede4f0; }
+.topic[data-tone="slate"] { --topic-tint: #e8ede4; }
+.either {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  border-block-start: 1px solid var(--collection-rule);
+  margin-block-start: 1rem;
+  padding-block-start: .8rem;
+  p { margin: .15rem 0 0; font-size: .84rem; }
+  .secondary { width: auto; max-width: 100%; margin: 0; padding: .55rem .85rem; border-radius: .5rem; }
+}
+.samplePrompt {
+  margin: .9rem 0 0;
+  padding: .8rem 1rem;
+  background: var(--collection-sage);
+  border-inline-start: 3px solid var(--collection-forest);
+  border-radius: .35rem .65rem .65rem .35rem;
+  blockquote { margin: .35rem 0 0; font: 500 clamp(1.25rem, 4vw, 1.6rem)/1.3 var(--font-serif); }
+}
+@media (max-width: 540px) {
+  .collection .topics { grid-template-columns: minmax(0, 1fr); }
+  .featured { grid-template-columns: minmax(0, 1fr) 3.25rem; }
+  .contours span { width: 2.25rem; height: 2.25rem; }
+}
 .focused {
   max-width: 560px;
   margin: 0 auto;

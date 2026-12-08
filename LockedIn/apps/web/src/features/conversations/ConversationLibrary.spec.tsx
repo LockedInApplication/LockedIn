@@ -34,19 +34,36 @@ const props: ConversationLibraryProps = {
   onWithdraw: () => {},
 };
 describe("compact conversation browser", () => {
-  it("places the partner’s suggestion before flat, descriptive topic rows", () => {
+  it("features the partner’s topic with an explicit preview and does not duplicate it", () => {
     const html = renderToStaticMarkup(
       createElement(ConversationLibrary, props),
     );
     expect(html.indexOf("Evans")).toBeLessThan(html.indexOf("Explore topics"));
     expect(html).toContain("data-review-suggestion");
+    expect(html).toContain("Preview topic");
     expect(html).toContain('data-topic="support"');
     expect(html).not.toContain('data-topic="direction"');
     expect(html).toContain("A longer description.");
     expect(html).toContain("How choosing together works");
     expect(html).toContain("Either works for me");
-    expect(html).toContain('<h2 id="your-topic" tabindex="-1">Pick a topic</h2>');
+    expect(html).toContain('<h2 id="your-topic" tabindex="-1">What’s on your mind?</h2>');
     expect(html).not.toContain("data-picked");
+  });
+
+  it("explains a flexible choice without showing a specific topic as picked", () => {
+    const html = renderToStaticMarkup(createElement(ConversationLibrary, {
+      ...props, selection: null,
+    }));
+    expect(html).toContain("Let your partner’s topic lead");
+    expect(html).toContain("Either works for me");
+    expect(html).not.toContain("data-picked");
+  });
+
+  it("keeps the same topic identity for focus when a featured suggestion moves into the grid", () => {
+    const featured = renderToStaticMarkup(createElement(ConversationLibrary, props));
+    const listed = renderToStaticMarkup(createElement(ConversationLibrary, { ...props, selection: null }));
+    expect(featured).toMatch(/<button[^>]*data-preview-key="direction"[^>]*>Preview topic/);
+    expect(listed).toMatch(/<button[^>]*data-preview-key="direction"[^>]*data-topic="direction"/);
   });
 
   it("highlights the viewer’s pending pick instead of the partner’s suggestion or previous check-in", () => {

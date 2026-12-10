@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { DEN_ART, DEN_ART_DIR, DEN_ART_FILES, DEN_PAINT_MASKS } from "./den-art";
+import { DEN_ART, DEN_ART_DIR, DEN_ART_FILES, DEN_PAINT_MASKS, DEN_WALL_CUTOUTS } from "./den-art";
 import { canCommitDenDrag, denSceneSize, moveDenDraft, type DenColors, type DenItem, type DenPlacement, type DenPoint, type DenSnapshot } from "./den-workshop-state";
 import styles from "./den-workshop.module.scss";
 
@@ -26,6 +26,9 @@ function paint(ctx: CanvasRenderingContext2D, color: string | null | undefined, 
   ctx.save();
   ctx.scale(width / 1774, height / 887);
   ctx.clip(new Path2D(DEN_PAINT_MASKS[area]), "evenodd");
+  if (area === "whole" || area === "accent") {
+    for (const cutout of DEN_WALL_CUTOUTS) ctx.clip(new Path2D("M0 0H1774V887H0Z " + cutout), "evenodd");
+  }
   if (excludeAccent) ctx.clip(new Path2D("M0 0H1774V887H0Z " + DEN_PAINT_MASKS.accent), "evenodd");
   ctx.globalCompositeOperation = "color";
   ctx.globalAlpha = .78;

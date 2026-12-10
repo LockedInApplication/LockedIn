@@ -80,6 +80,12 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   const [greeting, setGreeting] = useState(false);
   const [showCushions, setShowCushions] = useState(openCushions);
   const [showWorkshop, setShowWorkshop] = useState(false);
+  const workshopSlot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showWorkshop || !workshopSlot.current) return;
+    workshopSlot.current.focus({ preventScroll: true });
+    workshopSlot.current.scrollIntoView({ block: "start" });
+  }, [showWorkshop]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [revoked, setRevoked] = useState(false);
@@ -165,7 +171,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   const { next, count } = summaries(value, plans, new Date());
   const artwork = value.pet ? "fox" : "empty";
   const openLetter = () => { setOpenedLetter(true); setShowLetter(true); };
-  return <section className={styles.room}>
+  return <section className={`${styles.room}${showWorkshop ? ` ${styles.roomExpanded}` : ""}`}>
     <header><div><p className={styles.eyebrow}>Our Little Pal</p><h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1></div>
       <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button></header>
     {value.pet ? showCushions ? <LittlePalCushions endpoint={endpoint} ownerId={ownerId} name={value.pet.name} onExpired={onExpired} cushionNames={cushionNames} />
@@ -184,7 +190,9 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
       <button type="button" aria-expanded={showWorkshop} onClick={() => setShowWorkshop(open => !open)}>
         {showWorkshop ? "Close Den Workshop" : "Decorate the den"}
       </button>
-      {showWorkshop ? <DenWorkshop key={JSON.stringify([ownerId, relationshipId])} endpoint={endpoint} ownerId={ownerId} onExpired={onExpired} /> : null}
+      {showWorkshop ? <div className={styles.workshopSlot} ref={workshopSlot} tabIndex={-1}>
+        <DenWorkshop key={JSON.stringify([ownerId, relationshipId])} endpoint={endpoint} ownerId={ownerId} onExpired={onExpired} />
+      </div> : null}
     </> : null}
     {failure ? <p role="alert">{failure}</p> : null}
     {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>

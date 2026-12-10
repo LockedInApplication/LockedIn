@@ -9,6 +9,7 @@ type Images = Record<keyof typeof DEN_ART_FILES, HTMLImageElement>;
 type SceneProps = {
   colors: DenColors; items: DenPlacement[]; catalog: DenSnapshot["catalog"]; label: string;
   revision: number; editing: DenPlacement | null; onPlace: (placement: DenPlacement) => void;
+  widePreview?: boolean;
 };
 const { width, height } = denSceneSize;
 
@@ -143,7 +144,7 @@ export default function DenScene(props: SceneProps) {
     setFloating(null);
     if (commit && active.moved && canCommitDenDrag(active, props.revision, props.editing?.itemId)) props.onPlace(active.next);
   }
-  return <figure className={styles.scene}>
+  return <figure className={styles.scene} data-wide-preview={props.widePreview || undefined}>
     <canvas ref={canvas} width={width} height={height} role="img"
       aria-label="Illustrated fox den. Use the furniture placement buttons to move an item without dragging."
       className={props.editing && images ? styles.placing : undefined}

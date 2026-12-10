@@ -1,6 +1,8 @@
 CREATE TABLE "ChatMute" (
     "conversationId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
+    "muted" BOOLEAN NOT NULL DEFAULT true,
+    "silentThrough" BIGINT NOT NULL DEFAULT 0,
     CONSTRAINT "ChatMute_pkey" PRIMARY KEY ("conversationId", "userId")
 );
 CREATE INDEX "ChatMute_userId_idx" ON "ChatMute"("userId");

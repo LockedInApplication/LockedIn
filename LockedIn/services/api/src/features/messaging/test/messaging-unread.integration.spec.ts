@@ -79,6 +79,9 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("unread chat activ
     expect((await call(b, "unread")).json().value.items).toEqual([{ conversationId: otherId, discoveryConnectionId: otherId }]);
     expect((await call(b, `conversations/${id}/messages`)).json().value.items).toHaveLength(2);
     expect((await mute(false)).json().value).toEqual({ muted: false });
+    expect((await call(b, "unread")).json().value.count).toBe(1);
+    expect((await call(b, `conversations/${id}/messages`)).json().value.items).toHaveLength(2);
+    expect((await send(a, id)).statusCode).toBe(200);
     expect((await call(b, "unread")).json().value.count).toBe(2);
     expect(await prisma.chatReadState.count({ where: { conversationId: id, userId: b.id } })).toBe(0);
     expect((await call(a, `conversations/${id}/block`, {})).statusCode).toBe(200);

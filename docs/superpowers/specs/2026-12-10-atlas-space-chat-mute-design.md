@@ -14,7 +14,7 @@ Give someone who needs space an immediate, useful action with no writing, no par
 
 - Selecting Space leads with **Mute this chat**, even without a completed Space chapter. Explain: “Messages still come through. Your partner won’t be notified.” Keep reflection available as an optional path, including existing shared material and saved work.
 - A successful mute changes the control to **Unmute this chat**. The preference persists across reloads and signed-in devices until manually reversed. If no existing Together chat is available, explain that there is no chat to mute; do not create one automatically.
-- The mute silences that conversation’s alerts and removes it from the global unread badge while muted. Messages still arrive and remain available in the conversation. Do not mark messages as read as part of mute/unmute. Do not replay alerts on unmute; existing unread messages may count again through the normal unread summary.
+- The mute silences that conversation’s alerts and removes it from the global unread badge while muted. Messages still arrive and remain available in the conversation. Do not mark messages as read as part of mute/unmute. When unmuting, only new incoming messages can trigger alerts or bring the chat back into the global badge.
 - **Tell my partner I need space** is separate. Preview “I need some space right now.” Send only on explicit confirmation, through the existing Together chat. No writing or return time required. Muting does not send the message; sending does not mute.
 - A failed change must show an error and must not claim the chat is muted or unmuted until confirmed. This release adds web controls only. No new reminder, Atlas scoring, or changes to the other landmarks.
 

@@ -18,12 +18,13 @@ export async function listUnreadChats(userId: string, sheet = false): Promise<{ 
       FROM "ChatConversation" c
       LEFT JOIN "ChatReadState" r ON r."conversationId" = c.id AND r."userId" = ${userId}
       LEFT JOIN "ChatTextReadState" t ON t."conversationId" = c.id AND t."userId" = ${userId}
+      LEFT JOIN "ChatMute" mute ON mute."conversationId" = c.id AND mute."userId" = ${userId}
       LEFT JOIN "DiscoveryConnection" d ON d.id = c."discoveryConnectionId"
       CROSS JOIN LATERAL (
         SELECT MAX(sequence) AS sequence FROM (
           (SELECT m.sequence FROM "DiscoveryMessage" m WHERE m."conversationId" = c.id AND m."senderId" <> ${userId} AND NOT m."unreadAlertSuppressed"
             AND (NOT ${sheet} OR m."datePlanEvent" IS NULL)
-            AND m.sequence > GREATEST(r."through", d."legacyUnreadBaseline", 0,
+            AND m.sequence > GREATEST(r."through", d."legacyUnreadBaseline", mute."silentThrough", 0,
               CASE WHEN m."datePlanEvent" IS NULL THEN t."through"
               ELSE (SELECT "through" FROM "ChatDatePlanRead" WHERE "planId" = m."datePlanEvent"->>'id' AND "userId" = ${userId}) END)
             ORDER BY m.sequence DESC LIMIT 1)
@@ -31,14 +32,14 @@ export async function listUnreadChats(userId: string, sheet = false): Promise<{ 
           (SELECT m.sequence FROM "DiscoveryMessage" m WHERE m."conversationId" IS NULL AND m."connectionId" = c."discoveryConnectionId"
             AND m."senderId" <> ${userId} AND NOT m."unreadAlertSuppressed"
             AND (NOT ${sheet} OR m."datePlanEvent" IS NULL)
-            AND m.sequence > GREATEST(r."through", d."legacyUnreadBaseline", 0,
+            AND m.sequence > GREATEST(r."through", d."legacyUnreadBaseline", mute."silentThrough", 0,
               CASE WHEN m."datePlanEvent" IS NULL THEN t."through"
               ELSE (SELECT "through" FROM "ChatDatePlanRead" WHERE "planId" = m."datePlanEvent"->>'id' AND "userId" = ${userId}) END)
             ORDER BY m.sequence DESC LIMIT 1)
         ) candidates
       ) latest
       WHERE (c."userLowId" = ${userId} OR c."userHighId" = ${userId}) AND c."closedAt" IS NULL
-        AND NOT EXISTS (SELECT 1 FROM "ChatMute" mute WHERE mute."conversationId" = c.id AND mute."userId" = ${userId})
+        AND mute."muted" IS DISTINCT FROM TRUE
         AND (${neutral} OR c."discoveryConnectionId" IS NOT NULL)
         AND latest.sequence IS NOT NULL AND (${before}::bigint IS NULL OR latest.sequence < ${before})
       ORDER BY latest.sequence DESC LIMIT 25

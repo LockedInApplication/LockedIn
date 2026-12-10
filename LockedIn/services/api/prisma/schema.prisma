@@ -823,6 +823,8 @@ model ChatConversation {
 model ChatMute {
   conversationId String
   userId         String
+  muted          Boolean @default(true)
+  silentThrough  BigInt  @default(0)
   conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

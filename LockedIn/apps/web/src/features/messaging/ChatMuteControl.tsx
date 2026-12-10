@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { messagingRequest } from "./messaging.client";
+import { signalUnreadChats } from "../notifications/message-alerts.client";
 
 export default function ChatMuteControl(props: { ownerId: string; conversationId: string }) {
   return <MuteSetting key={JSON.stringify([props.ownerId, props.conversationId])} {...props} />;
@@ -35,7 +36,10 @@ function MuteSetting({ ownerId, conversationId }: { ownerId: string; conversatio
       const value = await messagingRequest<{ muted: boolean }>(ownerId, path, {
         method: "PUT", signal: controller.signal, body: JSON.stringify({ muted: !muted }),
       });
-      if (!controller.signal.aborted) setMuted(value.muted);
+      if (!controller.signal.aborted) {
+        setMuted(value.muted);
+        signalUnreadChats(ownerId);
+      }
     } catch {
       if (!controller.signal.aborted) { setError(true); setMuted(null); }
     } finally {

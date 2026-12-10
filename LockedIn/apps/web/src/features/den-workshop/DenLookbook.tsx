@@ -21,9 +21,10 @@ export function DenColorSummary({ catalog, colors }: { catalog: Catalog; colors:
   return <div className={styles.colorSummary}>
     <strong>{look?.label ?? (surfaces.every(surface => colors[surface] === "original") ? "Original colors" : "Custom colors")}</strong>
     <ul aria-label="Preview palette">
-      {featuredSurfaces.map(surface => {
+      {surfaces.map(surface => {
         const finish = catalog.finishes[colors[surface]];
-        return <li key={surface}><PaintChip finish={finish} />{finish?.label ?? colors[surface]}</li>;
+        const label = finish?.label ?? colors[surface];
+        return <li key={surface}><PaintChip finish={finish} />{surface === "bed" ? `${denSurfaces.bed}: ${label}` : label}</li>;
       })}
     </ul>
   </div>;

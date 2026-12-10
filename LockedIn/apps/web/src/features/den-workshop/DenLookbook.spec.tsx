@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import DenLookbook, { matchingDenLook } from "./DenLookbook";
+import DenLookbook, { DenColorSummary, matchingDenLook } from "./DenLookbook";
 import type { DenSnapshot } from "./den-workshop-state";
 
 const pink = { whole: "blush", accent: "pink", bed: "pearl", quilt: "lilac" };
@@ -30,4 +30,10 @@ test("the preset card indicates selection, with manual controls tucked into a di
   expect(markup).toContain("<details");
   expect(markup).not.toMatch(/<details[^>]* open/);
   expect(markup).toContain("Bed frame");
+});
+
+test("the preview summary identifies a custom bed finish independently of the preset chips", () => {
+  const markup = renderToStaticMarkup(<DenColorSummary catalog={catalog} colors={{ ...pink, bed: "pink" }} />);
+  expect(markup).toContain("Custom colors");
+  expect(markup).toContain("Bed frame: Bubblegum");
 });

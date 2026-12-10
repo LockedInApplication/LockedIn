@@ -84,7 +84,10 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   useEffect(() => {
     if (!showWorkshop || !workshopSlot.current) return;
     workshopSlot.current.focus({ preventScroll: true });
-    workshopSlot.current.scrollIntoView({ block: "start" });
+    workshopSlot.current.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }, [showWorkshop]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");

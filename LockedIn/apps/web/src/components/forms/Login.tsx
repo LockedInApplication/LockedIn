@@ -5,6 +5,7 @@ import styles from "../styles/authForms.module.scss";
 import { authClient } from "@/utils/authCLient";
 import { ERROR_MESSAGES } from "./errorCode";
 import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { authEntryLink, safeMemberReturnTo, verificationPath } from "@/features/auth/member-entry";
 
 type LoginProps = {
@@ -14,6 +15,8 @@ type LoginProps = {
 
 export default function Login({ onError, returnTo }: LoginProps) {
   const router = useRouter();
+  const submitting = useRef(false);
+  const [pending, setPending] = useState(false);
   function getErrorMessage(code?: string) {
     if (!code) {
       return "An error occurred during sign in /up. Please try again.";
@@ -26,11 +29,16 @@ export default function Login({ onError, returnTo }: LoginProps) {
   }
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting.current) return;
 
     const formData = new FormData(e.currentTarget);
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
 
+    submitting.current = true;
+    setPending(true);
+    let openingMemberPage = false;
+    let confirmingSession = false;
     try {
       const result = await authClient.signIn.email({
         email,
@@ -47,10 +55,32 @@ export default function Login({ onError, returnTo }: LoginProps) {
         return;
       }
 
-      router.push(safeMemberReturnTo(returnTo));
+      confirmingSession = true;
+      const confirmed = await authClient.getSession({
+        query: { disableCookieCache: true },
+        fetchOptions: { cache: "no-store", timeout: 10000 },
+      });
+      const user = confirmed.data?.user;
+      if (confirmed.error || !user || user.id !== result.data?.user?.id) {
+        onError("Could not confirm your sign-in. Please try again.");
+        return;
+      }
+      if (!user.emailVerified) {
+        router.push(verificationPath(returnTo));
+        return;
+      }
+
+      // Start the member page with a fresh client session, not the prior signed-out snapshot.
+      window.location.replace(safeMemberReturnTo(returnTo));
+      openingMemberPage = true;
     } catch (error) {
-      console.error("Error during sign in:", error);
-      onError("Error during sign in");
+      if (!confirmingSession) console.error("Error during sign in:", error);
+      onError(confirmingSession ? "Could not confirm your sign-in. Please try again." : "Error during sign in");
+    } finally {
+      if (!openingMemberPage) {
+        submitting.current = false;
+        setPending(false);
+      }
     }
   }
   return (
@@ -80,7 +110,7 @@ export default function Login({ onError, returnTo }: LoginProps) {
         <Link href="/forgot-password" className={styles.forgotPassword}>
           Forgot password?
         </Link>
-        <button type="submit">Log In</button>
+        <button type="submit" disabled={pending}>{pending ? "Signing in…" : "Log In"}</button>
         <div className={`${styles.title} ${styles.highlight}`}>
           Don&apos;t have an account?
           <Link href={authEntryLink("/signup", returnTo)} className={styles.linkText}>

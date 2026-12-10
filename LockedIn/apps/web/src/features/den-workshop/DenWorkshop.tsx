@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import DenLookbook, { DenColorSummary, matchingDenLook } from "./DenLookbook";
 import DenScene from "./DenScene";
 import { useDenWorkshop } from "./den-workshop.client";
 import { denPreview, denProposalDetails, denSurfaces as surfaces, equalDenPlacement, moveDenDraft, startDenDraft, type DenColors, type DenPlacement, type DenSnapshot } from "./den-workshop-state";
@@ -22,7 +23,6 @@ export default function DenWorkshop({ endpoint, ownerId, onExpired }: { endpoint
 
 function DenEditor({ room, busy, issue, notice, refresh, save }: ReturnType<typeof useDenWorkshop> & { room: DenSnapshot }) {
   const [panel, setPanel] = useState<"paint" | "shop">("paint");
-  const [surface, setSurface] = useState<keyof DenColors>("whole");
   const [paint, setPaint] = useState<DenColors | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tryOn, setTryOn] = useState<DenPlacement | null>(null);
@@ -39,6 +39,7 @@ function DenEditor({ room, busy, issue, notice, refresh, save }: ReturnType<type
   const savingDisabled = busy || Boolean(issue);
   const editorDisabled = savingDisabled || review;
   const preview = denPreview(room, panel === "paint" ? paint : null, panel === "shop" ? candidate : null, review);
+  const isLook = Boolean(matchingDenLook(room.catalog.looks, currentPaint));
 
   async function place(placement: DenPlacement) {
     if (editorDisabled) return;
@@ -60,32 +61,47 @@ function DenEditor({ room, busy, issue, notice, refresh, save }: ReturnType<type
   }
 
   return <section className={styles.workshop} aria-label="Den Workshop">
-    <header className={styles.heading}><div><p>Our Little Pal</p><h2>Decorate the den</h2></div>
-      <span className={styles.balance}>{room.tokens} Den Tokens</span></header>
-    <DenScene {...preview} catalog={room.catalog} revision={room.revision}
-      label={review ? "Partner proposal preview" : panel === "paint" && paintChanged ? "Color preview" :
-        panel === "shop" && candidate && (!owned || tryOn) ? "Furniture preview" : "Shared den"}
-      editing={panel === "shop" && !editorDisabled ? candidate : null} onPlace={placement => void place(placement)} />
-
-    <nav className={styles.actions} aria-label="Decorating tools">
-      <button type="button" aria-pressed={panel === "paint" && !review} onClick={() => openPanel("paint")}>Room painter</button>
-      <button type="button" aria-pressed={panel === "shop" && !review} onClick={() => openPanel("shop")}>Den Workshop</button>
-    </nav>
+    <header className={styles.heading}>
+      <div><p>Our Little Pal</p><h2>Decorate the den</h2></div>
+      <nav className={styles.actions} aria-label="Decorating tools">
+        {panel === "shop" ? <span className={styles.balance}>{room.tokens} Den Tokens</span> : null}
+        {panel === "shop"
+          ? <button type="button" onClick={() => openPanel("paint")}>Paint</button>
+          : <button type="button" onClick={() => openPanel("shop")}>Furnish</button>}
+      </nav>
+    </header>
+    <div className={styles.stage}>
+      <DenScene {...preview} catalog={room.catalog} revision={room.revision}
+        widePreview={review ? proposal?.kind === "paint" : panel === "paint"}
+        label={review ? "Proposal preview" : panel === "paint" && paintChanged ? "Private preview" :
+          panel === "shop" && candidate && (!owned || tryOn) ? "Furniture preview" : "Shared den"}
+        editing={panel === "shop" && !editorDisabled ? candidate : null} onPlace={placement => void place(placement)} />
+      {!review && panel === "paint" ? <div className={styles.previewBar}>
+        <DenColorSummary catalog={room.catalog} colors={currentPaint} />
+        <button type="button" className={styles.primary} disabled={!paintChanged || Boolean(proposal) || savingDisabled} onClick={() => void save({
+          action: "proposePaint", colors: currentPaint, revision: room.revision,
+        }).then(result => { if (result?.proposal) { setPaint(null); setReviewId(result.proposal.id); } })}>
+          {isLook ? "Suggest this look" : "Suggest colors"}
+        </button>
+      </div> : null}
+    </div>
 
     {proposal ? <section className={styles.proposal} aria-label="Shared proposal">
-      <p>{proposal.kind === "paint" ? "Room color proposal" :
-        `${room.catalog.items.find(item => item.id === proposal.placement.itemId)?.title ?? "Furniture"} · ${proposal.quotedCost} Den Tokens`}</p>
-      <p>{proposal.yours ? "Waiting for your partner to review." : "Your partner sent this for you to review."}</p>
+      <div className={styles.proposalSummary}>
+        <strong>{proposal.kind === "paint" ? "Room color proposal" :
+          `${room.catalog.items.find(item => item.id === proposal.placement.itemId)?.title ?? "Furniture"} · ${proposal.quotedCost} Den Tokens`}</strong>
+        <span>{proposal.yours ? "Waiting for your partner" : "Your partner sent this for review"}</span>
+      </div>
       {review ? <dl className={styles.quoteDetails}>
         {denProposalDetails(proposal, room.catalog).map(([label, value]) =>
           <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
       </dl> : null}
       <div className={styles.actions}>
-        <button type="button" aria-pressed={review} onClick={() => setReviewId(review ? null : proposal.id)}>
+        <button type="button" className={styles.textButton} aria-expanded={review} onClick={() => setReviewId(review ? null : proposal.id)}>
           {review ? "Back to editing" : "Preview proposal"}</button>
-        {proposal.yours ? <button type="button" disabled={savingDisabled} onClick={() => void save({
+        {proposal.yours && review ? <button type="button" disabled={savingDisabled} onClick={() => void save({
           action: "withdraw", revision: room.revision, proposalId: proposal.id,
-        })}>Withdraw</button> : review ? <>
+        })}>Withdraw</button> : !proposal.yours && review ? <>
           <button type="button" className={styles.primary} disabled={savingDisabled} onClick={() => void save({
             action: "approve", revision: room.revision, proposalId: proposal.id,
           }).then(result => { if (result) { setReviewId(null); setNote("Approved and saved to your den."); } })}>
@@ -97,27 +113,9 @@ function DenEditor({ room, busy, issue, notice, refresh, save }: ReturnType<type
       </div>
     </section> : null}
 
-    {!review && (panel === "paint" ? <section className={styles.controls} aria-label="Room painter">
-      <div className={styles.actions}>
-        {room.catalog.looks.map(look => <button type="button" key={look.id} onClick={() => setPaint(look.colors)}>{look.label}</button>)}
-      </div>
-      <label>Surface <select value={surface} onChange={event => setSurface(event.target.value as keyof DenColors)}>
-        {Object.entries(surfaces).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select></label>
-      <div className={styles.swatches} role="group" aria-label="Paint color">
-        {Object.entries(room.catalog.finishes).map(([id, finish]) =>
-          <button type="button" aria-pressed={currentPaint[surface] === id} key={id}
-            onClick={() => setPaint({ ...currentPaint, [surface]: id, ...(surface === "whole" ? { accent: id } : {}) })}>
-            {finish.color ? <span aria-hidden="true" style={{ backgroundColor: finish.color }} /> : null}{finish.label}
-          </button>)}
-      </div>
-      <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={!paintChanged || Boolean(proposal) || savingDisabled} onClick={() => void save({
-          action: "proposePaint", colors: currentPaint, revision: room.revision,
-        }).then(result => { if (result?.proposal) { setPaint(null); setReviewId(result.proposal.id); } })}>Suggest colors</button>
-        {paintChanged ? <button type="button" onClick={() => setPaint(null)}>Clear color preview</button> : null}
-      </div>
-    </section> : <section className={styles.controls} aria-label="Furniture catalog">
+    {!review && (panel === "paint" ? <DenLookbook catalog={room.catalog} colors={currentPaint}
+      sharedColors={room.colors} onPreview={setPaint} onClear={() => setPaint(null)} />
+      : <section className={styles.controls} aria-label="Furniture catalog">
       <div className={styles.catalog}>
         {room.catalog.items.map(entry => <button type="button" key={entry.id} aria-pressed={entry.id === selectedId}
           onClick={() => { setSelectedId(entry.id); setTryOn(null); setNote(""); }}>

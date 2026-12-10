@@ -22,7 +22,8 @@ function MuteSetting({ ownerId, conversationId }: { ownerId: string; conversatio
     request.current = controller;
     void messagingRequest<{ muted: boolean }>(ownerId, path, { signal: controller.signal })
       .then(value => { if (!controller.signal.aborted) { setMuted(value.muted); setError(false); } })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+      .catch(() => { if (!controller.signal.aborted) setError(true); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => { controller.abort(); request.current = null; writing.current = false; };
   }, [ownerId, path, retry]);
 
@@ -41,7 +42,7 @@ function MuteSetting({ ownerId, conversationId }: { ownerId: string; conversatio
         signalUnreadChats(ownerId);
       }
     } catch {
-      if (!controller.signal.aborted) { setError(true); setMuted(null); }
+      if (!controller.signal.aborted) setError(true);
     } finally {
       if (!controller.signal.aborted) { writing.current = false; setBusy(false); }
     }
@@ -51,10 +52,11 @@ function MuteSetting({ ownerId, conversationId }: { ownerId: string; conversatio
     <button type="button" disabled={busy || muted === null} onClick={() => void toggle()}>
       {muted ? "Unmute this chat" : "Mute this chat"}
     </button>
-    {muted === true ? <p role="status">This chat is muted for you.</p> : null}
+    {muted === true && !error ? <p role="status">This chat is muted for you.</p> : null}
     {error ? <>
-      <p role="alert">Couldn’t confirm your chat setting.</p>
-      <button type="button" onClick={() => { setError(false); setRetry(n => n + 1); }}>Reload chat setting</button>
+      <p role="alert">{muted === null ? "Couldn’t load your chat setting."
+        : `Couldn’t confirm the change. Last confirmed: ${muted ? "muted" : "unmuted"}.`}</p>
+      <button type="button" onClick={() => { setBusy(true); setError(false); setRetry(n => n + 1); }}>Reload chat setting</button>
     </> : null}
   </div>;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import ChatMuteControl from "./ChatMuteControl";
+
 import { Fragment, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -384,6 +386,9 @@ function ChatBody({ conversationId, userId, partner, onAccessEnded, openingConte
     </div>
     {showTogetherPrompt && !closed ? <div className={chatStyles.togetherBanner}>
       <strong>Just the two of you</strong><Link href="/journey">Open Together <span aria-hidden="true">›</span></Link>
+      <details><summary>Chat notifications</summary>
+        <ChatMuteControl ownerId={userId} conversationId={conversationId} />
+      </details>
     </div> : null}
     {sheet && !closed ? <Suspense><DateSheetLink onOpen={openLinkedDate}/></Suspense> : null}
     {closed ? <p role="status">This chat is no longer available.</p> : <>

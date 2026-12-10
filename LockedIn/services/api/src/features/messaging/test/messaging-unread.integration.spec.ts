@@ -53,6 +53,41 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("unread chat activ
     expect((await call(b, "unread")).json().value.count).toBe(0);
   });
 
+  it("mutes only the viewer's alerts without hiding messages or advancing read state", async () => {
+    const f = connectionFixtures(app);
+    const a = await createPerson(), b = await f.person(), outsider = await f.person();
+    const { prisma } = await import("../../../lib/prisma.js");
+    const { ensureRelationshipConversation } = await import("../messaging-conversation.service.js");
+    const relationship = await prisma.relationship.create({ data: { members: { create: [{ userId: a.id }, { userId: b.id }] } } });
+    const { id } = await prisma.$transaction(tx => ensureRelationshipConversation(tx, relationship.id));
+    const otherId = (await f.send(outsider, b)).json().value.id as string;
+    await f.request(b, "POST", `/api/discovery/connections/${otherId}/accept`, {});
+    expect((await send(outsider, otherId)).statusCode).toBe(200);
+    const path = `conversations/${id}/mute`;
+    const mute = (muted: boolean, actor = b, owner = actor.id) => app.inject({
+      method: "PUT", url: `/api/messaging/${path}`, payload: { muted },
+      headers: { cookie: actor.cookie, origin: "http://localhost:3001", "x-messaging-owner": owner },
+    });
+    expect((await send(a, id)).statusCode).toBe(200);
+    expect((await call(b, "unread")).json().value.count).toBe(2);
+    expect((await mute(true)).json().value).toEqual({ muted: true });
+    expect((await call(b, path)).json().value).toEqual({ muted: true });
+    expect((await call(a, path)).json().value).toEqual({ muted: false });
+    expect((await mute(false, b, a.id)).statusCode).toBe(409);
+    expect((await mute(true, outsider)).statusCode).toBe(404);
+    expect((await send(a, id)).statusCode).toBe(200);
+    expect((await call(b, "unread")).json().value.items).toEqual([{ conversationId: otherId, discoveryConnectionId: otherId }]);
+    expect((await call(b, `conversations/${id}/messages`)).json().value.items).toHaveLength(2);
+    expect((await mute(false)).json().value).toEqual({ muted: false });
+    expect((await call(b, "unread")).json().value.count).toBe(1);
+    expect((await call(b, `conversations/${id}/messages`)).json().value.items).toHaveLength(2);
+    expect((await send(a, id)).statusCode).toBe(200);
+    expect((await call(b, "unread")).json().value.count).toBe(2);
+    expect(await prisma.chatReadState.count({ where: { conversationId: id, userId: b.id } })).toBe(0);
+    expect((await call(a, `conversations/${id}/block`, {})).statusCode).toBe(200);
+    expect((await call(b, path)).statusCode).toBe(404);
+  });
+
   it("routes accepted Discovery chats even with neutral chat off and excludes blocked chats", async () => {
     const f = connectionFixtures(app), a = await f.person(), b = await f.person();
     const id = (await f.send(a,b)).json().value.id as string;

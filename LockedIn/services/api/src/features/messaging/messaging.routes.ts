@@ -16,6 +16,7 @@ import { datePlansEnabled } from "../date-plans/date-plan-config.js";
 import { acknowledgeChat, listUnreadChats } from "./messaging-unread.service.js";
 import { listUnreadDates } from "../date-plans/date-plan-read.service.js";
 import { chooseDirectLockIn, directLockInView } from "./messaging-lock-in.service.js";
+import { chatMute } from "./messaging-mute.service.js";
 
 const reportInput = z.strictObject({ messageId: z.string().uuid(), reason: z.enum(["HARASSMENT","IMPERSONATION","SPAM","OTHER"]), detail: z.string().max(1000).optional(), requestId: z.string().uuid(), blockAlso: z.boolean().optional() });
 const lockInInput = z.discriminatedUnion("action", [
@@ -29,6 +30,24 @@ export function respondMessaging<T>(reply: FastifyReply, ownerId: string, result
 }
 export async function registerMessagingRoutes(server: FastifyInstance) {
   const base = "/api/messaging/conversations/:id";
+  server.get(`${base}/mute`, async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    const user = await requireUser(request, reply); if (!user) return;
+    if (!sharedMessagingEnabled()) return sendError(reply, 404, chatMissing.error);
+    const params = chatParams.safeParse(request.params);
+    if (!params.success || !emptyChatInput.safeParse(request.query).success) return sendError(reply, 400, "Invalid chat request.");
+    return respondMessaging(reply, user.id, await prisma.$transaction(tx => chatMute(tx, params.data.id, user.id)));
+  });
+  server.put(`${base}/mute`, { bodyLimit: 1024 }, async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    const actor = await requireAccountMutationIdentity(request, reply, "x-messaging-owner"); if (!actor) return;
+    if (!sharedMessagingEnabled()) return sendError(reply, 404, chatMissing.error);
+    const params = chatParams.safeParse(request.params), input = z.strictObject({ muted: z.boolean() }).safeParse(request.body);
+    if (!params.success || !input.success || !emptyChatInput.safeParse(request.query).success) return sendError(reply, 400, "Invalid chat request.");
+    const result = await prisma.$transaction(tx => chatMute(tx, params.data.id, actor.userId, input.data.muted));
+    if (result.ok) notificationBroker.publish(actor.userId, false, "unread");
+    return respondMessaging(reply, actor.userId, result);
+  });
   server.post(`${base}/lock-in`, { bodyLimit: 1024 }, async (request, reply) => {
     const actor = await requireAccountMutationIdentity(request, reply, "x-messaging-owner"); if (!actor) return;
     if (!sharedMessagingEnabled()) return sendError(reply, 404, chatMissing.error);

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import AtlasView from "./AtlasView";
+import AtlasSpaceActions from "./AtlasSpaceActions";
 import type { AtlasChapter, AtlasWord } from "./atlas.types";
 
 const savedDefinition = "Showing up with care, consistency, and intention";
@@ -27,6 +28,22 @@ function render(value: AtlasWord) {
 }
 
 describe("completed Atlas chapters", () => {
+  it("explains when there is no Together chat and offers no mute or send button", () => {
+    const html = renderToStaticMarkup(createElement(AtlasSpaceActions, { ownerId: "owner", conversationId: null }));
+    expect(html).toContain("no Together chat to mute or send a message to yet");
+    expect(html).not.toContain("<button");
+  });
+  it("offers Space actions without a chapter or required writing", () => {
+    const html = renderToStaticMarkup(createElement(AtlasView, {
+      words: [{ ...word, key: "space", title: "Space", chapter: null, versionCount: 0, previousDefinitions: [] }],
+      relationshipId: "relationship-1", partnerName: "Partner", busy: false, runAction: async () => {},
+      actionChat: { ownerId: "owner", conversationId: "chat", onNavigate: () => {} },
+    }));
+    expect(html).toContain("Mute this chat");
+    expect(html).toContain("Tell my partner I need space");
+    expect(html).not.toContain("<textarea");
+    expect(html.indexOf("Tell my partner I need space")).toBeLessThan(html.indexOf("Start private reflection"));
+  });
   it("does not leave Support actions visible when the selected landmark is Space", () => {
     const space = { ...word, key: "space", title: "Space", versionCount: 0, previousDefinitions: [] };
     const html = renderToStaticMarkup(createElement(AtlasView, {

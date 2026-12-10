@@ -307,8 +307,19 @@ model LittlePal {
   foxTreatsFirst  Int             @default(0)
   foxTreatsSecond Int             @default(0)
   foxTreatsClassified Boolean     @default(false)
+  den              LittlePalDen?
 
   relationship Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+}
+
+model LittlePalDen {
+  relationshipId String    @id
+  littlePal      LittlePal @relation(fields: [relationshipId], references: [relationshipId], onDelete: Cascade)
+  revision       Int       @default(0)
+  tokens         Int       @default(100)
+  colors         Json
+  items          Json
+  proposal       Json?
 }
 
 model LittlePalCushion {

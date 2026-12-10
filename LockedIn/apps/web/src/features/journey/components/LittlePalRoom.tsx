@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import DenWorkshop from "@/features/den-workshop/DenWorkshop";
 import { useDiscoveryResource } from "@/features/discovery/use-discovery-resource";
 import type { SimplePlan } from "@/features/roadmap/roadmap.types";
 import { JourneyApiError, journeyRequest } from "../journey.client";
@@ -78,6 +79,7 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   const [day, setDay] = useState("");
   const [greeting, setGreeting] = useState(false);
   const [showCushions, setShowCushions] = useState(openCushions);
+  const [showWorkshop, setShowWorkshop] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [revoked, setRevoked] = useState(false);
@@ -178,6 +180,12 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
     </div> : null}
     {value.pet && <LittlePalGame key={gameAlertId} endpoint={endpoint + "/connect-four"} ownerId={ownerId} openFromAlert={openGame}
       onFed={() => setGreeting(true)} />}
+    {value.pet ? <>
+      <button type="button" aria-expanded={showWorkshop} onClick={() => setShowWorkshop(open => !open)}>
+        {showWorkshop ? "Close Den Workshop" : "Decorate the den"}
+      </button>
+      {showWorkshop ? <DenWorkshop key={JSON.stringify([ownerId, relationshipId])} endpoint={endpoint} ownerId={ownerId} onExpired={onExpired} /> : null}
+    </> : null}
     {failure ? <p role="alert">{failure}</p> : null}
     {value.pet ? null : value.adoptionVersion === undefined ? <p>Shared adoption isn’t available on this server yet.</p>
       : <LittlePalAdoption proposal={value.adoptionProposal} version={value.adoptionVersion} busy={busy} save={save} />}

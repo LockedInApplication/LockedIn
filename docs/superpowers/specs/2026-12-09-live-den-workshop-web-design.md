@@ -1,0 +1,33 @@
+# Live Den Workshop — mobile-friendly web
+
+## Intent and scope
+
+Build the selected room-editor prototype into Together → Our Little Pal on the web. A locked-in couple with an adopted fox can decorate one shared den on phone or desktop and see approved changes after refreshing. Preserve the prototype’s textured scene, room palettes, and movable items. Keep adoption, cushions, the existing game, and notes intact. No native iPhone editor, 3D adventure, real-money purchases, new notifications, or new pet types in this release.
+
+The approved source is the **Pookie Room Styles** preview, `pookie-room-styles.html`, and its `room-styles/` source folder under `/Users/evansasuboah/.codex/visualizations/2026/11/23/01a20920-5f1d-7cc1-ae08-ea8fe9e6af19/`. The prototype branch is older; take the exact IDs, costs, colors, crops, and placement geometry from the newer source. Copy the needed production assets into the repo, not a runtime reference to that local path. In v1 the decorated scene is inside **Decorate the den**; the existing Little Pal landing remains as-is.
+
+## Approach
+
+- Use the existing Little Pal room and relationship lifecycle, with a separate Den Workshop feature and server-authoritative room record. This is the chosen mobile-friendly web path. Keep existing Little Pal clients compatible by adding a dedicated decor subroute, not changing their current payloads.
+- Do not ship the standalone mock as production behavior: browser storage and simulated approval cannot enforce privacy, membership, or atomic purchases.
+- Keep the renderer 2.5D with layered raster assets rather than introducing a game engine. Layered data keeps furniture, materials, placements, and the future iOS client independent of the web renderer.
+
+## Editing flow
+
+1. Start with the existing cabin, a movable wildflower vase, and a proposed one-time **100 Den Tokens** per room. Tokens are in-game only. At the approved prototype prices this covers one of every initial item. Do not reuse or deduct the fox’s game treats; no earnings, top-ups, or real-money payments in v1.
+2. Show Pink Dream, Woodland, and Midnight Studio as color shortcuts, then allow editing wall, accent, bed frame, and quilt separately. The initial catalog contains the 11 approved prototype furnishings with the same finishes. Each furnishing can be placed within the surfaces its definition supports, independently recolored, and moved again after it is owned. The baked bed can be recolored but is not a movable item in v1. The movable vase can snap to table or sill.
+3. On touch screens offer drag and explicit tap-to-place or directional/spot buttons; the editor must also work without dragging. Keep the preview separate from the saved room. Save once on a completed action, not on pointer movement. A move or finish change on an owned object saves directly. Offer session-local undo of only your own latest direct move or finish change and only if the saved revision still matches that edit. It is another checked write, not persistent history, and cannot reverse a purchase, approved paint change, or partner edit. One of each item in v1; existing items are never charged for again.
+4. Room color changes and paid purchases create an immutable proposal showing the placement and finish or exact room colors. Either person can propose; the other can approve or decline; the proposer can withdraw. One pending proposal per den. Drafts stay private until proposed. Free items can be placed without a proposal. When reviewing a proposal, exclude any unsubmitted local edits. Approval is explicit and never sends a second charge; token deduction and placement happen together.
+
+Placement checks fixed per-item zones and snap points; overlapping decor is allowed and deterministically layered. A separate direct edit cannot claim or reserve another item's spot. Revalidate the exact quoted purchase on approval; if it is no longer supported, reject without placing or charging and leave it available to withdraw or decline.
+
+## Implementation boundaries
+
+- **Catalog and shared rules:** one authoritative, stable ID catalog for item prices, allowed materials, placement zones/snap points, and room presets. The API publishes the supported catalog/config with the room; presentation-only artwork and layering stay with the web renderer keyed by item ID. No duplicate product rules or hard-coded per-item handlers; build the first list with the approved assets and validate the catalog/asset mapping. Keep the pure layout and proposal rules testable without React or Prisma.
+- **Service and storage:** a dedicated decor model keyed to Little Pal’s relationship with cascade cleanup, added by an additive migration. Persist colors, item placements/finishes, token balance, room revision, and the current proposal with proposer and unique ID. Create lazily on the first authorized mutation; reads can show server defaults without creating a row. Reuse the existing locked-relationship and account-identity checks. Only members of the currently active space can read or write; adopted fox required. Return private/no-store snapshots, and do not expose other relationships’ drafts or IDs.
+- **Concurrent edits:** require the expected room revision for writes, and the exact proposal ID for review actions. Check membership, validate the whole command, and update inside the same transaction; a stale or duplicate request cannot double-charge or overwrite a newer room. On conflict, fetch authoritative state, preserve the user's unsubmitted draft where possible, and let them review rather than resubmit automatically. Refresh on opening and returning to the editor, with foreground polling while visible; no realtime collaboration dependency.
+- **Web:** separate the data adapter, editor state, accessible controls, and canvas/image renderer. Clear private room state on account or relationship change. Old API versions or an unavailable workshop must leave the rest of Little Pal working. Existing rooms need no backfill.
+
+## Verification and release
+
+Test catalog validity and placements, successful purchase and zero-cost placement, undo, self-approval/outsider denial, stale revisions, duplicate approvals, account/relationship changes, and immutable proposal previews. Smoke test across two accounts at phone width, including tap-to-place, partner review, reload, and conflict recovery. Ask a separate reviewer to check privacy, transaction guarantees, and that adding an item or palette does not require changing editor control flow. Do not merge or deploy implicitly. When released, apply the additive migration, deploy the API, then deploy the web client.

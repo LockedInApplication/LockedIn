@@ -4,6 +4,8 @@ import { requireAccountMutationIdentity } from "../../lib/account-mutation-http.
 import { requireUser, sendError } from "../../lib/journey-http.js";
 import { littlePalGame } from "./connect-four.service.js";
 import { littlePalCushions } from "./cushions.service.js";
+import { denCommand } from "./den-workshop.contract.js";
+import { DenChanged, DenInvalid, denWorkshop } from "./den-workshop.service.js";
 import { LittlePalChanged, LittlePalUnavailable, LittlePalUpdateRequired, readLittlePal, saveLittlePal } from "./little-pal.service.js";
 
 const base = "/api/journey/relationships/:relationshipId/little-pal";
@@ -31,7 +33,7 @@ const gameAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("drop"), revision: version, column: z.number().int().min(0).max(6) }),
 ]);
 
-function route(write: boolean, mode: "room" | "game" | "cushions" = "room") {
+function route(write: boolean, mode: "room" | "game" | "cushions" | "den" = "room") {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header("Cache-Control", "private, no-store");
     const actorId = write ? (await requireAccountMutationIdentity(request, reply, ownerHeader))?.userId
@@ -43,6 +45,12 @@ function route(write: boolean, mode: "room" | "game" | "cushions" = "room") {
     const space = params.safeParse(request.params);
     if (!space.success) return sendError(reply, 404, new LittlePalUnavailable().message);
     try {
+      if (mode === "den") {
+        if (!write) return await denWorkshop(space.data.relationshipId, actorId);
+        const input = denCommand.safeParse(request.body);
+        if (!input.success) return sendError(reply, 400, "Check your room changes and try again.");
+        return await denWorkshop(space.data.relationshipId, actorId, input.data);
+      }
       if (mode === "cushions") {
         if (!write) return await littlePalCushions(space.data.relationshipId, actorId);
         const input = z.strictObject({ action: z.enum(["place", "leave"]) }).safeParse(request.body);
@@ -60,6 +68,8 @@ function route(write: boolean, mode: "room" | "game" | "cushions" = "room") {
       if (!input.success) return sendError(reply, 400, "Check the name or calendar date and try again.");
       return await saveLittlePal(space.data.relationshipId, actorId, input.data);
     } catch (error) {
+      if (error instanceof DenChanged) return reply.code(409).send({ error: "The den or proposal changed. Review the latest room.", code: "DEN_CHANGED" });
+      if (error instanceof DenInvalid) return sendError(reply, 400, "Check your room changes and try again.");
       if (error instanceof LittlePalUnavailable) return sendError(reply, 404, error.message);
       if (error instanceof LittlePalChanged) return reply.code(409).send({ error: error.message, code: "LITTLE_PAL_CHANGED" });
       if (error instanceof LittlePalUpdateRequired) return reply.code(426).send({ error: error.message, code: "LITTLE_PAL_UPDATE_REQUIRED" });
@@ -75,4 +85,6 @@ export async function registerLittlePalRoutes(server: FastifyInstance) {
   server.post(base + "/connect-four", { bodyLimit: 1024 }, route(true, "game"));
   server.get(base + "/cushions", route(false, "cushions"));
   server.post(base + "/cushions", { bodyLimit: 1024 }, route(true, "cushions"));
+  server.get(base + "/den-workshop", route(false, "den"));
+  server.post(base + "/den-workshop", { bodyLimit: 1024 }, route(true, "den"));
 }

@@ -27,6 +27,17 @@ function render(value: AtlasWord) {
 }
 
 describe("completed Atlas chapters", () => {
+  it("offers Space actions without a chapter or required writing", () => {
+    const html = renderToStaticMarkup(createElement(AtlasView, {
+      words: [{ ...word, key: "space", title: "Space", chapter: null, versionCount: 0, previousDefinitions: [] }],
+      relationshipId: "relationship-1", partnerName: "Partner", busy: false, runAction: async () => {},
+      actionChat: { ownerId: "owner", conversationId: "chat", onNavigate: () => {} },
+    }));
+    expect(html).toContain("Mute this chat");
+    expect(html).toContain("Tell my partner I need space");
+    expect(html).not.toContain("<textarea");
+    expect(html.indexOf("Tell my partner I need space")).toBeLessThan(html.indexOf("Start private reflection"));
+  });
   it("does not leave Support actions visible when the selected landmark is Space", () => {
     const space = { ...word, key: "space", title: "Space", versionCount: 0, previousDefinitions: [] };
     const html = renderToStaticMarkup(createElement(AtlasView, {

@@ -5,6 +5,7 @@ import styles from "@/app/journey/journey.module.scss";
 import AtlasLandmarkStage from "./AtlasLandmarkStage";
 import AtlasHistory from "./AtlasHistory";
 import AtlasActions from "./AtlasActions";
+import AtlasSpaceActions from "./AtlasSpaceActions";
 import AtlasPauseCard from "./AtlasPauseCard";
 import type { AtlasPauseController } from "./use-atlas-pause";
 import { togetherChatHref } from "../messaging/chat-starter";
@@ -51,8 +52,7 @@ export default function AtlasView({
           <span className={styles.atlasKicker}>UNDERSTAND EACH OTHER</span>
           <h1 id="atlas-title">The Atlas of Us</h1>
           <p>
-            Explore what words like support and space mean to each of you. Start with private
-            answers, then write a meaning you both agree on.
+            Find what helps in the moment. Explore what words like support and space mean when you’re ready.
           </p>
         </div>
       </header>
@@ -85,6 +85,9 @@ export default function AtlasView({
         })}
       </div>
       </div>
+      {actionChat && selectedWord.key === "space" ? <AtlasSpaceActions
+        key={JSON.stringify([actionChat.ownerId, relationshipId, actionChat.conversationId])}
+        ownerId={actionChat.ownerId} conversationId={actionChat.conversationId} /> : null}
       <AtlasHistory word={selectedWord} />
       {actionChat && selectedWord.key !== "space" ? <AtlasActions
         key={`${actionChat.ownerId}:${relationshipId}:${selectedWord.key}:${actionChat.conversationId ?? "none"}`}

@@ -38,6 +38,7 @@ export async function listUnreadChats(userId: string, sheet = false): Promise<{ 
         ) candidates
       ) latest
       WHERE (c."userLowId" = ${userId} OR c."userHighId" = ${userId}) AND c."closedAt" IS NULL
+        AND NOT EXISTS (SELECT 1 FROM "ChatMute" mute WHERE mute."conversationId" = c.id AND mute."userId" = ${userId})
         AND (${neutral} OR c."discoveryConnectionId" IS NOT NULL)
         AND latest.sequence IS NOT NULL AND (${before}::bigint IS NULL OR latest.sequence < ${before})
       ORDER BY latest.sequence DESC LIMIT 25

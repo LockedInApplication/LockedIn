@@ -148,6 +148,7 @@ model User {
   chatConversationsLow       ChatConversation[] @relation("ChatLowUser")
   chatConversationsHigh      ChatConversation[] @relation("ChatHighUser")
   chatReadStates             ChatReadState[]
+  chatMutes                  ChatMute[]
   chatTextReadStates         ChatTextReadState[]
   chatDatePlanReads          ChatDatePlanRead[]
   dateSpotPreference         DateSpotPreference?
@@ -811,11 +812,22 @@ model ChatConversation {
   dateSpotRequest       DateSpotRequest?
   datePlans             ChatDatePlan[]
   readStates            ChatReadState[]
+  mutes                 ChatMute[]
   textReadStates        ChatTextReadState[]
   notifications         Notification[]
 
   @@index([userLowId])
   @@index([userHighId])
+}
+
+model ChatMute {
+  conversationId String
+  userId         String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
 }
 
 model ChatReadState {

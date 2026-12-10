@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { JourneyApiError, journeyRequest } from "@/features/journey/journey.client";
-import { newerDenSnapshot, type DenCommand, type DenSnapshot, type KeyedDenSnapshot } from "./den-workshop-state";
+import { newerDenSnapshot, recoverDenConflict, type DenCommand, type DenFeedback, type DenSnapshot, type KeyedDenSnapshot } from "./den-workshop-state";
 
 export function useDenWorkshop(endpoint: string, ownerId: string, onExpired: () => void) {
   const key = JSON.stringify([ownerId, endpoint]);
   const [saved, setSaved] = useState<KeyedDenSnapshot | null>(null);
-  const [issue, setIssue] = useState<{ key: string; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<(DenFeedback & { key: string }) | null>(null);
+  const visible = feedback?.key === key ? feedback : null;
+  const issue = visible?.kind === "issue" ? visible.message : null;
   const [busy, setBusy] = useState(false);
   const read = useRef<AbortController | null>(null);
   const write = useRef<AbortController | null>(null);
@@ -18,15 +20,15 @@ export function useDenWorkshop(endpoint: string, ownerId: string, onExpired: () 
   const handle = useCallback((error: unknown) => {
     if (error instanceof JourneyApiError && [401, 403, 404, 409].includes(error.status) && error.code !== "DEN_CHANGED") {
       setSaved(null);
-      setIssue({ key, message: "The workshop isn’t available in this space right now." });
+      setFeedback({ key, kind: "issue", message: "The workshop isn’t available in this space right now." });
       if (error.status === 401) onExpired();
     } else {
-      setIssue({ key, message: "Couldn’t confirm the latest room. Refresh before saving another change." });
+      setFeedback({ key, kind: "issue", message: "Couldn’t confirm the latest room. Refresh before saving another change." });
     }
   }, [key, onExpired]);
 
-  const refresh = useCallback(async () => {
-    if (write.current) return false;
+  const refresh = useCallback(async (recoveringWrite?: AbortController) => {
+    if (write.current && write.current !== recoveringWrite) return false;
     read.current?.abort();
     const request = new AbortController();
     read.current = request;
@@ -34,7 +36,7 @@ export function useDenWorkshop(endpoint: string, ownerId: string, onExpired: () 
       const snapshot = await journeyRequest<DenSnapshot>(path, { headers: { "X-Together-Owner": ownerId }, signal: request.signal, cache: "no-store" });
       if (request.signal.aborted) return false;
       install(snapshot);
-      setIssue(null);
+      setFeedback(current => current?.kind === "notice" ? current : null);
       return true;
     } catch (error) {
       if (!request.signal.aborted) handle(error);
@@ -59,27 +61,25 @@ export function useDenWorkshop(endpoint: string, ownerId: string, onExpired: () 
   }, [refresh]);
 
   async function save(command: DenCommand): Promise<DenSnapshot | null> {
-    if (write.current || issue?.key === key) return null;
+    if (write.current || issue) return null;
     read.current?.abort();
     const request = new AbortController();
     write.current = request;
+    setFeedback(null);
     setBusy(true);
     try {
       const snapshot = await journeyRequest<DenSnapshot>(path, { method: "POST", headers: { "X-Together-Owner": ownerId },
         body: JSON.stringify(command), signal: request.signal });
       if (request.signal.aborted) return null;
       install(snapshot);
-      setIssue(null);
       return snapshot;
     } catch (error) {
       if (request.signal.aborted) return null;
       const conflict = error instanceof JourneyApiError && error.code === "DEN_CHANGED";
       if (conflict) {
-        write.current = null;
-        const refreshed = await refresh();
-        if (refreshed && !request.signal.aborted) setIssue({ key, message: "Your partner changed the den. Review the fresh room, then refresh to continue." });
+        await recoverDenConflict(() => refresh(request), request.signal, next => setFeedback({ ...next, key }));
       } else if (error instanceof JourneyApiError && error.status === 400) {
-        setIssue({ key, message: "That change couldn’t be saved. Refresh and try adjusting your preview." });
+        setFeedback({ key, kind: "issue", message: "That change couldn’t be saved. Refresh and try adjusting your preview." });
       } else handle(error);
       return null;
     } finally {
@@ -87,5 +87,6 @@ export function useDenWorkshop(endpoint: string, ownerId: string, onExpired: () 
       if (!request.signal.aborted) setBusy(false);
     }
   }
-  return { room: saved?.key === key ? saved.snapshot : null, issue: issue?.key === key ? issue.message : null, busy, refresh, save };
+  return { room: saved?.key === key ? saved.snapshot : null, issue,
+    notice: visible?.kind === "notice" ? visible.message : null, busy, refresh: () => refresh(), save };
 }

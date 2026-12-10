@@ -20,7 +20,7 @@ export default function DenWorkshop({ endpoint, ownerId, onExpired }: { endpoint
   return <DenEditor {...workshop} room={workshop.room} />;
 }
 
-function DenEditor({ room, busy, issue, refresh, save }: ReturnType<typeof useDenWorkshop> & { room: DenSnapshot }) {
+function DenEditor({ room, busy, issue, notice, refresh, save }: ReturnType<typeof useDenWorkshop> & { room: DenSnapshot }) {
   const [panel, setPanel] = useState<"paint" | "shop">("paint");
   const [surface, setSurface] = useState<keyof DenColors>("whole");
   const [paint, setPaint] = useState<DenColors | null>(null);
@@ -154,7 +154,7 @@ function DenEditor({ room, busy, issue, refresh, save }: ReturnType<typeof useDe
       }).then(result => { if (result) { setUndo(null); setTryOn(null); setNote("Last edit undone."); } })}>Undo last saved move or finish</button> : null}
     </section>)}
 
-    <p className={styles.notice} role="status">{busy ? "Saving…" : issue ?? note}</p>
+    <p className={styles.notice} role="status">{busy ? "Saving…" : issue ?? notice ?? note}</p>
     {issue ? <button type="button" disabled={busy} onClick={() => void refresh()}>Refresh room</button> : null}
   </section>;
 }

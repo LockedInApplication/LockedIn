@@ -15,6 +15,13 @@ export type DenCommand = { revision: number } &
    { action: "proposePaint"; colors: DenColors } |
    { action: "approve" | "decline" | "withdraw"; proposalId: string });
 export type KeyedDenSnapshot = { key: string; snapshot: DenSnapshot };
+export type DenFeedback = { kind: "issue" | "notice"; message: string };
+
+export async function recoverDenConflict(reload: () => Promise<boolean>, signal: AbortSignal, report: (feedback: DenFeedback) => void) {
+  if (await reload() && !signal.aborted) {
+    report({ kind: "notice", message: "The den changed since you opened it. Review the updated room before trying again." });
+  }
+}
 export const denSurfaces = { whole: "Walls", accent: "Accent wall", bed: "Bed frame", quilt: "Quilt" } as const;
 export const denSceneSize = { width: 960, height: 480 } as const;
 

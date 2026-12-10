@@ -1,0 +1,81 @@
+.workshop {
+  display: grid;
+  gap: .85rem;
+  background: #faf4e9;
+  color: #30291f;
+  border: 1px solid #ded1b9;
+  border-radius: 1.125rem;
+  padding: clamp(.75rem, 3vw, 1.25rem);
+  margin-block: 1rem;
+
+  button, select {
+    color: inherit;
+    font: inherit;
+    border: 1px solid #c8b798;
+    border-radius: .65rem;
+    background: #f5e9d5;
+    min-height: 44px;
+    padding: .45rem .7rem;
+    overflow-wrap: anywhere;
+  }
+  button[aria-pressed="true"], button.primary {
+    background: #354b3a;
+    border-color: #354b3a;
+    color: #fff9ee;
+  }
+  button:disabled { opacity: .58; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #435d49; outline-offset: 2px; }
+  p { margin: 0; }
+}
+.heading, .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.heading {
+  justify-content: space-between;
+  h2 { margin: 0; }
+  p { color: #685a49; font-size: .85rem; }
+}
+.balance { border: 1px solid #c8b798; border-radius: 1rem; padding: .3rem .7rem; font-size: .9rem; }
+.scene {
+  margin: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: .8rem;
+  background: #352a21;
+  color: #fff7e9;
+  canvas { display: block; width: 100%; height: auto; }
+  figcaption { position: absolute; inset: auto auto .4rem .45rem; border-radius: 1rem; padding: .2rem .55rem; background: #352a21; font-size: .8rem; }
+}
+.placing { touch-action: none; cursor: grab; }
+.controls { display: grid; justify-items: start; gap: .65rem; min-width: 0; }
+.catalog {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .4rem;
+  button { text-align: start; }
+  small { display: block; }
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  button { display: inline-flex; align-items: center; gap: .4rem; }
+  span { inline-size: 1rem; block-size: 1rem; border-radius: 50%; border: 1px solid currentColor; }
+}
+.workshop label { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.proposal { padding: .75rem; border: 1px solid #d6c3a0; border-radius: .75rem; display: grid; gap: .4rem; background: #f3e5cb; }
+.hint, .notice { color: #685a49; }
+.notice:empty { display: none; }
+.quoteDetails {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .25rem .75rem;
+  margin: .5rem 0;
+
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+}

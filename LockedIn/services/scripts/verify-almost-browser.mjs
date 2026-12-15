@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+
+export async function verifyAlmost({ prisma, base, a, b, pageFor }) {
+  const first = await pageFor(a), second = await pageFor(b);
+  const invite = await prisma.relationshipInvite.create({ data: {
+    inviterId: a.id, inviteeId: b.id, inviteeEmail: b.id + "@example.test", expiresAt: new Date(Date.now() + 60000),
+  } });
+  const post = (page, owner, path, data) => page.request.post(base + path, {
+    headers: { origin: base, "x-messaging-owner": owner.id }, data,
+  });
+  const accepted = await post(second, b, "/api/journey/invites/" + invite.token + "/accept");
+  assert.equal(accepted.status(), 201);
+  const { conversationId } = await accepted.json();
+  const endpoint = "/api/messaging/conversations/" + conversationId;
+  const button = (page, name) => page.getByRole("button", { name, exact: true }).first();
+  const refresh = async page => {
+    const done = page.waitForResponse(r => r.url().endsWith(endpoint + "/almost") && r.request().method() === "GET");
+    await button(page, "Refresh choices").click();
+    assert.equal((await done).status(), 200);
+    await button(page, "Refresh choices").waitFor();
+  };
+  for (const page of [first, second]) {
+    await page.goto(base + "/messages/" + conversationId);
+    await page.getByText("The Almost Question", { exact: true }).click();
+    await button(page, "I’d like that").waitFor();
+  }
+  await button(first, "I’d like that").click();
+  await first.getByText("Chosen privately").waitFor();
+  await refresh(second);
+  assert.equal(await second.getByRole("button", { name: "I’d like that", exact: true }).count(), 3);
+  assert.equal(await second.getByText(/Chosen privately|You both said yes/).count(), 0);
+  await button(second, "I’d like that").click();
+  await second.getByText("You both said yes").waitFor();
+  await refresh(first);
+  await first.getByText("You both said yes").waitFor();
+  await first.route("**" + endpoint + "/almost", route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await button(first, "Withdraw").click();
+  await first.getByText(/last confirmed choices/).waitFor();
+  assert(await first.getByText("You both said yes").isVisible());
+  await refresh(first);
+  await button(first, "Withdraw").click();
+  await button(first, "Withdraw").waitFor({ state: "detached" });
+  await refresh(second);
+  await second.getByText("Chosen privately").waitFor();
+  assert.equal(await prisma.discoveryMessage.count({ where: { conversationId } }), 0);
+  const chat = await prisma.chatConversation.findUniqueOrThrow({ where: { id: conversationId } });
+  assert.equal(chat.lockInRequestId, null);
+  assert.equal(chat.relationshipId, null);
+  console.log("PASS private choice, mutual reveal, temporary outage, withdrawal and unchanged chat");
+
+  const request = await post(first, a, endpoint + "/lock-in", { action: "request" });
+  const { value } = await request.json();
+  const confirmation = await post(second, b, endpoint + "/lock-in", { action: "confirm", requestId: value.requestId });
+  assert.equal(confirmation.status(), 200);
+  assert.equal(await prisma.almostChoice.count({ where: { conversationId } }), 0);
+  await first.goto(base + "/journey?view=little-pal");
+  const settings = button(first, "Settings");
+  for (const width of [320, 393]) {
+    await first.setViewportSize({ width, height: 852 });
+    await settings.waitFor();
+    assert(await settings.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.x >= 0 && rect.right <= innerWidth && rect.height >= 44 && document.documentElement.scrollWidth <= innerWidth;
+    }), "Settings fits at " + width);
+    await settings.click();
+    await first.getByRole("region", { name: "Little Pal settings" }).waitFor();
+    await settings.click();
+  }
+  console.log("PASS promotion cleanup and Little Pal settings at 320 and 393 px");
+}

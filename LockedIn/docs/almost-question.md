@@ -4,11 +4,29 @@ In an eligible web Inbox conversation, open **The Almost Question** below the co
 
 Open the panel again or select **Refresh choices** to see current matches. No push alerts or automatic refresh are used. Withdrawing removes the selection and the match on the next read. It cannot erase something the other person already saw.
 
-## Enable in a test environment
+## Rollout order
 
-1. Apply the API migrations with `npm run prisma -- migrate deploy` and run `npm run prisma:generate` from the services directory.
-2. Set `SHARED_MESSAGING_ENABLED=true` and `ALMOST_QUESTION_ENABLED=true` on the API and restart it. Deploy the matching web client.
+Keep the PR in draft until the test checks below pass. Leave `ALMOST_QUESTION_ENABLED` off during deployment.
+
+- If shared messaging is off, complete the [shared messaging rollout](shared-messaging-rollout.md) first, including its writer upgrade and backfill checks. This flag changes direct invitation acceptance to open Inbox chat first. It does not grant mutual Lock In.
+- Before migration, check the target database with `SHOW server_version;`. The trigger uses [PostgreSQL 11 or newer syntax](https://www.postgresql.org/docs/11/sql-createtrigger.html). Use a supported PostgreSQL version. The local test database is independent of production.
+- Run the following steps in staging before repeating them in production.
+
+1. Apply the API migrations (including `20261215010000_almost_choices`) with `npm run prisma -- migrate deploy` and run `npm run prisma:generate` from the services directory.
+2. Deploy the updated API and web client. Only after migration and generation succeed and `SHARED_MESSAGING_ENABLED=true` is verified, set `ALMOST_QUESTION_ENABLED=true` on all API instances and restart them.
 3. Open the same pre-Lock In conversation with two separate test accounts. Choose a question as one person. Check that the other still sees three unselected questions. Choose the same question as the second person and refresh the first panel. Both should see the match.
 4. Withdraw, refresh the other panel, and check that the match disappears. Confirm the chat transcript and Lock In state have not changed.
+
+## Local two-account browser check
+
+From the services directory, set `DISCOVERY_TEST_ADMIN_URL` to a disposable local PostgreSQL administrator connection. Use the existing harness with Playwright and Chrome installed. Set `LOCKEDIN_PLAYWRIGHT_MODULE` if Playwright is installed outside the project.
+
+```sh
+DISCOVERY_TEST_FILES=almost-question.integration.spec.ts LOCKEDIN_BROWSER_SCENARIO=almost node scripts/verify-discovery.mjs --messaging-browser
+```
+
+The check also simulates a temporary failure, confirms cleanup after a separate mutual Lock In, and opens Little Pal settings at 320 and 393 pixels.
+
+## Data handling
 
 The API stores only selected topics with their user and conversation IDs. The database removes choices on withdrawal, chat closure, promotion to a relationship, or deletion of the associated user or conversation. Disabling the feature hides it without deleting active choices. The web panel uses the shared messaging conversation route. Native iOS and legacy Discovery chat screens do not include it.

@@ -37,6 +37,10 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Almost Question",
     expect((await read(a)).statusCode).toBe(404);
     vi.stubEnv("ALMOST_QUESTION_ENABLED", "true");
     expect((await app.inject({ method: "GET", url: base, headers: headers(a) })).json().value.almostEnabled).toBe(true);
+    const chatState = () => prisma.chatConversation.findUniqueOrThrow({
+      where: { id }, select: { relationshipId: true, lockInRequestedBy: true, lockInRequestId: true, accessMode: true },
+    });
+    const before = await chatState();
     const initial = await read(b);
     expect(initial.statusCode).toBe(200);
     expect(initial.headers["cache-control"]).toBe("private, no-store");
@@ -52,10 +56,13 @@ describe.skipIf(process.env.DISCOVERY_INTEGRATION !== "true")("Almost Question",
     await choose(b, false);
     expect((await read(a)).json().value[0].mutual).toBe(false);
     expect(await prisma.discoveryMessage.count({ where: { conversationId: id } })).toBe(0);
-    await prisma.invitationBlock.create({ data: { blockerId: b.id, blockedId: a.id } });
+    expect(await chatState()).toEqual(before);
+    expect(await prisma.almostChoice.count({ where: { conversationId: id } })).toBe(1);
+    const block = await app.inject({ method: "POST", url: base + "/block", headers: headers(b) });
+    expect(block.statusCode).toBe(200);
+    expect((await prisma.chatConversation.findUniqueOrThrow({ where: { id } })).closedAt).not.toBeNull();
     expect((await read(a)).statusCode).toBe(404);
     expect((await choose(b, true)).statusCode).toBe(404);
-    await prisma.chatConversation.update({ where: { id }, data: { closedAt: new Date() } });
     expect(await prisma.almostChoice.count({ where: { conversationId: id } })).toBe(0);
   });
 });

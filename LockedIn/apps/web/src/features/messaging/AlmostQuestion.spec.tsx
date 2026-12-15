@@ -27,3 +27,10 @@ it("offers recovery without presenting unconfirmed choices as saved", () => {
   expect(html).toContain("Refresh choices");
   expect(html).not.toContain("Withdraw");
 });
+
+it("labels stale confirmed choices and offers refresh after a temporary failure", () => {
+  const html = renderToStaticMarkup(<QuestionList questions={[{ ...question, selected: true }]} busy={false} error onLoad={() => {}}/>);
+  expect(html).toContain("last confirmed choices");
+  expect(html).toContain("Chosen privately");
+  expect(html).toContain("Refresh choices");
+});

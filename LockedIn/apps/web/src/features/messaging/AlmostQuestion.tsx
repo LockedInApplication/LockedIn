@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { JourneyApiError } from "@/lib/journey";
 import { messagingRequest } from "./messaging.client";
 import styles from "./almost-question.module.scss";
 
@@ -43,9 +44,12 @@ function Choices({ userId, conversationId }: Props) {
         ...(change ? { method: "PUT", body: JSON.stringify({ topic: change.topic, selected: !change.selected }) } : {}),
       });
       if (!controller.signal.aborted) setQuestions(result);
-    } catch {
+    } catch (failure) {
       if (!controller.signal.aborted) {
-        setQuestions([]);
+        // A switch of account or loss of access must clear private answers.
+        if (failure instanceof JourneyApiError && [401, 403, 404, 409, 410].includes(failure.status)) {
+          setQuestions([]);
+        }
         setError(true);
       }
     } finally {
@@ -73,6 +77,7 @@ export function QuestionList({ questions, busy, error, onLoad }: {
 }) {
   return <div className={styles.body}>
     <p>What have you almost asked? Pick a question and it stays private until you both choose it.</p>
+    {error && <p role="alert">{questions.length ? "Showing your last confirmed choices. " : ""}Couldn’t confirm your choices. Refresh to check what was saved.</p>}
     <div aria-live="polite" aria-busy={busy}>
       {questions.map(question => <section key={question.topic} className={styles.card} data-mutual={question.mutual}>
         <div>
@@ -84,7 +89,6 @@ export function QuestionList({ questions, busy, error, onLoad }: {
           onClick={() => onLoad(question)}>{question.selected ? "Withdraw" : "I’d like that"}</button>
       </section>)}
     </div>
-    {error && <p role="alert">Couldn’t confirm your choices. Refresh to check what was saved.</p>}
     <div className={styles.footer}>
       <p>No message is sent. You can withdraw anytime. Lock In is a separate choice.</p>
       <button type="button" disabled={busy} onClick={() => onLoad()}>

@@ -26,7 +26,7 @@ const saved = z.object({
 });
 type Preferences = z.infer<typeof preferences>;
 type State = z.infer<typeof saved>;
-type View = { round: number; phase: "choose" | "waiting" | "conflict" | "vote" | "voted" | "winner";
+type View = { relationshipId?: string; round: number; phase: "choose" | "waiting" | "conflict" | "vote" | "voted" | "winner";
   preferences?: Preferences; ideas?: z.infer<typeof idea>[]; winner?: z.infer<typeof idea> };
 
 function combine(a: string, b: string, flexible: string) {
@@ -130,7 +130,18 @@ export async function roulette(tx: Prisma.TransactionClient, conversationId: str
   }
   const own = state[side];
   const value: View = { round: current, phase: "choose" };
-  if (state.winner) return { ok: true, value: { ...value, phase: "winner", winner: state.winner } };
+  if (state.winner) {
+    // Legacy shared chats may have a relationship before mutual Lock In.
+    const space = chat.relationshipId && await tx.relationship.findFirst({
+      where: { id: chat.relationshipId, status: "ACTIVE", OR: [
+        { directLockedInAt: { not: null } },
+        { discoveryConnection: { is: { state: "PROMOTED", lockedInAt: { not: null }, closedAt: null } } },
+      ] },
+      select: { id: true },
+    });
+    return { ok: true, value: { ...value, phase: "winner", winner: state.winner,
+      ...(space ? { relationshipId: space.id } : {}) } };
+  }
   if (state.ideas?.length) return { ok: true, value: { ...value, phase: state[ballot] === undefined ? "vote" : "voted", ideas: state.ideas } };
   if (own) return { ok: true, value: { ...value, phase: state.ideas ? "conflict" : "waiting", preferences: own } };
   return { ok: true, value };

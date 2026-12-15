@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { JourneyApiError, journeyRequest } from "@/features/journey/journey.client";
+import DateJar from "./DateJar";
 import type { SimplePlan } from "./roadmap.types";
 import styles from "./styles/simple-plans.module.scss";
 
 type PlanFields = { title: string; note: string | null; day: string | null; timeZone?: string };
-type Edit = { counter: SimplePlan | null; title: string };
+type Edit = { counter: SimplePlan | null; note?: string; title: string };
 type Action = "accept" | "counter" | "pass" | "withdraw" | "done" | "undo-done" | "cancel";
 const presets = ["Cook together", "Try a new spot", "Make time to talk"];
 const labels = { PASSED: "Passed", WITHDRAWN: "Withdrawn", DONE: "Done", CANCELED: "Canceled" };
@@ -31,6 +32,7 @@ type Props = {
   relationshipId: string;
   userId: string;
   plans: SimplePlan[];
+  hideFox?: boolean;
   busy: boolean;
   onDiscard: () => void;
   onEditing: (editing: boolean) => void;
@@ -39,7 +41,8 @@ type Props = {
   runAction: (action: () => Promise<unknown>, successMessage?: string) => Promise<void>;
 };
 
-export default function SimplePlans({ relationshipId, userId, plans, busy, onConflict, onDiscard, onEditing, onOpenPlanMemory, runAction }: Props) {
+export default function SimplePlans({ hideFox = false, relationshipId, userId, plans, busy, onConflict, onDiscard, onEditing, onOpenPlanMemory, runAction }: Props) {
+  const [writing, setWriting] = useState(false);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => () => onEditing(false), [onEditing]);
@@ -53,7 +56,7 @@ export default function SimplePlans({ relationshipId, userId, plans, busy, onCon
   const rank = (day: string | null) => day ? (day >= today ? 0 : 2) : 1;
   const upcoming = plans.filter(plan => plan.status === "ACCEPTED").sort((a, b) => rank(a.day) - rank(b.day) || (a.day ?? "").localeCompare(b.day ?? ""));
   const past = plans.filter(plan => plan.status !== "PENDING" && plan.status !== "ACCEPTED");
-  const disableCardActions = busy || edit !== null;
+  const disableCardActions = busy || edit !== null || writing;
   const nextOpening = upcoming.reduce((earliest, plan) => {
     const opening = completionOpening(plan);
     const ms = opening ? Date.parse(opening) : 0;
@@ -173,19 +176,25 @@ export default function SimplePlans({ relationshipId, userId, plans, busy, onCon
   }
 
   return <section className={styles.roadmap} aria-labelledby="simple-plans-title">
+    {onOpenPlanMemory && <DateJar key={userId + relationshipId} userId={userId} relationshipId={relationshipId} hideFox={hideFox}
+      disabled={busy || edit !== null} writing={writing} onDiscard={onDiscard}
+      setWriting={value => { setWriting(value); onEditing(value); }} plan={item => {
+        updateEdit({ counter: null, title: item.title, note: item.note });
+        requestAnimationFrame(() => document.getElementById("jar-plan-title")?.focus());
+      }}/>}
     <div className={styles.hero}>
       <h2 id="simple-plans-title">{plans.length ? "Our next steps" : "What would you like to do together?"}</h2>
       <p>Suggest something you’d both enjoy. Picking a day is optional.</p>
       {!edit ? <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={busy} onClick={() => updateEdit({ counter: null, title: "" })}>Suggest a plan</button>
-        {!plans.length ? presets.map(title => <button type="button" key={title} disabled={busy} onClick={() => updateEdit({ counter: null, title })}>{title}</button>) : null}
+        <button type="button" className={styles.primary} disabled={busy || writing} onClick={() => updateEdit({ counter: null, title: "" })}>Suggest a plan</button>
+        {!plans.length ? presets.map(title => <button type="button" key={title} disabled={busy || writing} onClick={() => updateEdit({ counter: null, title })}>{title}</button>) : null}
       </div> : null}
     </div>
     {edit ? <form className={styles.plan} onSubmit={send} key={edit.counter?.id ?? "new"}>
       <h3>{edit.counter ? "Suggest a change" : "Suggest a plan"}</h3>
-      <label>Plan title<input name="title" disabled={busy} defaultValue={edit.title} required minLength={3} maxLength={120} onInput={event => event.currentTarget.setCustomValidity("")} /></label>
+      <label>Plan title<input id="jar-plan-title" name="title" disabled={busy} defaultValue={edit.title} required minLength={3} maxLength={120} onInput={event => event.currentTarget.setCustomValidity("")} /></label>
       <label>Day (optional)<input name="day" type="date" disabled={busy} min="1900-01-01" defaultValue={edit.counter?.day ?? ""} /></label>
-      <label>Note (optional)<textarea name="note" rows={2} disabled={busy} maxLength={600} defaultValue={edit.counter?.note ?? ""} /></label>
+      <label>Note (optional)<textarea name="note" rows={2} disabled={busy} maxLength={600} defaultValue={edit.counter?.note ?? edit.note ?? ""} /></label>
       <div className={styles.actions}>
         <button type="submit" className={styles.primary} disabled={busy}>{edit.counter ? "Send change" : "Send suggestion"}</button>
         <button type="button" disabled={busy} onClick={() => { updateEdit(null); onDiscard(); }}>Cancel</button>

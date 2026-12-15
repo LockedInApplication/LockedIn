@@ -1,3 +1,4 @@
+import { registerDateJar } from "./date-jar.js";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../../lib/prisma.js";
 import { env } from "../../config/env.js";
@@ -12,6 +13,7 @@ import { registerSimplePlanRoutes } from "./simple-plan.routes.js";
 
 export async function registerRoadmapRoutes(server: FastifyInstance) {
   registerSimplePlanRoutes(server);
+  registerDateJar(server);
   server.post<{ Params: { sessionId: string } }>(
     "/api/journey/sessions/:sessionId/next-steps",
     async (request, reply) => {

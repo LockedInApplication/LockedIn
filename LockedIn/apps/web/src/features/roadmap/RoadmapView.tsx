@@ -16,6 +16,7 @@ export default function RoadmapView({
   relationshipId,
   userId,
   simplePlans,
+  hideFox = false,
   busy,
   runAction,
   onDiscard,
@@ -25,6 +26,7 @@ export default function RoadmapView({
   session: JourneySession | null;
   relationshipId: string;
   userId: string;
+  hideFox?: boolean;
   simplePlans?: SimplePlan[] | null;
   busy: boolean;
   runAction: (action: () => Promise<unknown>, successMessage?: string) => Promise<void>;
@@ -42,7 +44,7 @@ export default function RoadmapView({
   }
   return (
     <div className={styles.roadmapPage}>
-      {simplePlans ? <SimplePlans plans={simplePlans} relationshipId={relationshipId} userId={userId} busy={busy || legacyDirty} runAction={runAction} onDiscard={onDiscard} onConflict={onConflict} onEditing={setSimpleEditing} onOpenPlanMemory={onOpenPlanMemory} /> : null}
+      {simplePlans ? <SimplePlans hideFox={hideFox} plans={simplePlans} relationshipId={relationshipId} userId={userId} busy={busy || legacyDirty} runAction={runAction} onDiscard={onDiscard} onConflict={onConflict} onEditing={setSimpleEditing} onOpenPlanMemory={onOpenPlanMemory} /> : null}
       {legacyDirty ? <p>Finish the check-in form before changing a separate plan.</p> : null}
       {session ? <fieldset className={localStyles.legacy} aria-label="Guided check-in next steps" disabled={busy || simpleEditing} onChangeCapture={() => setLegacyDirty(true)}>
         {session.nextSteps.length ? <RoadmapSteps session={session} busy={busy} runAction={runLegacyAction} /> : null}

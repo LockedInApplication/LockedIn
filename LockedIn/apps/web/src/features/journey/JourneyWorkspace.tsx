@@ -449,7 +449,7 @@ export default function JourneyWorkspace() {
         ) : activeView === "roadmap" ? (<>
           <SectionHeading title="Plans" detail="Outings, ideas, and things you agree to do together." />
           {recapPlanExpected && !recapPlanFound ? <p className={styles.notice} role="status">This plan couldn’t be opened. You can go back to the recap or see your other plans below.</p> : null}
-          <RoadmapView key={overview.relationship.id} relationshipId={overview.relationship.id} userId={overview.user.id} simplePlans={overview.simplePlans}
+          <RoadmapView hideFox={!!overview.relationship.quietView?.hideLittlePal} key={overview.relationship.id} relationshipId={overview.relationship.id} userId={overview.user.id} simplePlans={overview.simplePlans}
             session={overview.session} busy={busy} runAction={runAction} onDiscard={()=>setDirty(false)}
             onOpenPlanMemory={lockedTogether ? id => openWorkspaceDestination(keepWeekReturn(planMemoryHref(id))) : undefined}
             onConflict={()=>{setDirty(false);requestQuietRefresh();}} />

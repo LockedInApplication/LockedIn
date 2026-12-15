@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { messagingRequest } from "./messaging.client";
+import { dateJar } from "../roadmap/date-jar.client";
 import styles from "./roulette.module.scss";
 
 const fields = {
@@ -11,7 +12,7 @@ const fields = {
 };
 type Preferences = Record<keyof typeof fields, string>;
 type Idea = { title: string; description: string; time: string; setting: string };
-type View = { phase: "choose" | "waiting" | "conflict" | "vote" | "voted" | "winner";
+type View = { relationshipId?: string; phase: "choose" | "waiting" | "conflict" | "vote" | "voted" | "winner";
   round: number; ideas?: Idea[]; preferences?: Preferences; winner?: Idea };
 
 function Card({ idea }: { idea: Idea }) {
@@ -23,6 +24,17 @@ function Card({ idea }: { idea: Idea }) {
 }
 
 export default function DateRoulette({ userId, conversationId }: { userId: string; conversationId: string }) {
+  const [jarStatus, setJarStatus] = useState<"pending" | "saved" | "error" | null>(null);
+  const slip = useRef<string | null>(null);
+  async function saveWinner(relationshipId: string, winner: Idea) {
+    setJarStatus("pending");
+    slip.current ??= crypto.randomUUID();
+    try {
+      await dateJar(relationshipId, userId, { action: "add", jar: "ours", id: slip.current, title: winner.title,
+        note: winner.time + " · " + winner.setting + " — " + winner.description });
+      setJarStatus("saved");
+    } catch { setJarStatus("error"); }
+  }
   const [view, setView] = useState<View>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -43,6 +55,10 @@ export default function DateRoulette({ userId, conversationId }: { userId: strin
         signal: controller.signal, ...(change ? { method: "POST", body: JSON.stringify({ ...change, round: view?.round }) } : {}),
       });
       if (!controller.signal.aborted) {
+        if (next.round !== view?.round) {
+          slip.current = null;
+          setJarStatus(null);
+        }
         setView(next);
         if (change) panel.current?.scrollIntoView({ block: "start" });
       }
@@ -107,6 +123,13 @@ export default function DateRoulette({ userId, conversationId }: { userId: strin
       {view?.winner && <article className={styles.winner}>
         <strong>✦ Your winning date</strong>
         <Card idea={view.winner}/>
+        {view.relationshipId && <>
+          <button type="button" disabled={busy || jarStatus === "pending" || jarStatus === "saved"}
+            onClick={() => saveWinner(view.relationshipId!, view.winner!)}>
+            {jarStatus === "saved" ? "Saved to Our Jar" : "Save to Date Jar"}
+          </button>
+          {jarStatus === "error" && <p role="alert">Couldn’t save this idea. Check your jar in Together → Plans.</p>}
+        </>}
         <p>Agree on a public place and check costs and hours before sending an invite.</p>
         <button type="button" className={styles.primary} onClick={() => {
           if (panel.current) {

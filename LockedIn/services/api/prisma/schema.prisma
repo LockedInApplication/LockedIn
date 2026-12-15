@@ -262,6 +262,7 @@ model InvitationBlock {
 }
 
 model Relationship {
+  dateJar DateJar?
   id        String             @id @default(uuid())
   status    RelationshipStatus @default(ACTIVE)
   createdAt DateTime           @default(now())
@@ -1342,5 +1343,11 @@ model DateRoulette {
   conversationId String @id
   conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   round          Int @default(0)
+  state          Json
+}
+
+model DateJar {
+  relationshipId String @id
+  relationship   Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
   state          Json
 }

@@ -50,3 +50,12 @@ it("starts a memory only after completion in a locked-in space; a saved one can 
   expect(reopened).toContain("Open memory");
   expect(reopened).not.toContain("Save a memory");
 });
+
+it("offers the shared date jar only in locked Together plans", () => {
+  expect(render(plan)).not.toContain("The Date Jar");
+  const markup = renderPlans([plan], true);
+  expect(markup).toContain("The Date Jar");
+  for (const label of ["Our Jar", "Little Adventures", "Under $30", "Stay In", "Miles Apart", "Surprise Me", "Someday"]) {
+    expect(markup).toContain(label);
+  }
+});

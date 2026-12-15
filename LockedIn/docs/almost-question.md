@@ -6,16 +6,17 @@ Open the panel again or select **Refresh choices** to see current matches. No pu
 
 ## Rollout order
 
-Keep the PR in draft until the test checks below pass. Leave `ALMOST_QUESTION_ENABLED` off during deployment.
+Leave `ALMOST_QUESTION_ENABLED` off during deployment.
 
 - If shared messaging is off, complete the [shared messaging rollout](shared-messaging-rollout.md) first, including its writer upgrade and backfill checks. This flag changes direct invitation acceptance to open Inbox chat first. It does not grant mutual Lock In.
-- Before migration, check the target database with `SHOW server_version;`. The trigger uses [PostgreSQL 11 or newer syntax](https://www.postgresql.org/docs/11/sql-createtrigger.html). Use a supported PostgreSQL version. The local test database is independent of production.
+- From the API deployment’s services directory run `npm run check:almost -- --before-migrate` before migration. This checks the target PostgreSQL version and fails if the Almost Question flag is already on. The trigger uses [PostgreSQL 11 or newer syntax](https://www.postgresql.org/docs/11/sql-createtrigger.html). Use a supported PostgreSQL version. The local test database is independent of production.
 - Run the following steps in staging before repeating them in production.
 
 1. Apply the API migrations (including `20261215010000_almost_choices`) with `npm run prisma -- migrate deploy` and run `npm run prisma:generate` from the services directory.
-2. Deploy the updated API and web client. Only after migration and generation succeed and `SHARED_MESSAGING_ENABLED=true` is verified, set `ALMOST_QUESTION_ENABLED=true` on all API instances and restart them.
-3. Open the same pre-Lock In conversation with two separate test accounts. Choose a question as one person. Check that the other still sees three unselected questions. Choose the same question as the second person and refresh the first panel. Both should see the match.
-4. Withdraw, refresh the other panel, and check that the match disappears. Confirm the chat transcript and Lock In state have not changed.
+2. Deploy the updated API and web client with the feature off. Run `npm run check:almost` in the API environment. The read-only check verifies the generated Prisma model, migration record, table, cleanup trigger, shared messaging flag and messaging integrity counts. It does not apply a backfill or change any settings. Stop if the command fails.
+3. Set `ALMOST_QUESTION_ENABLED=true` on all API instances and restart them. Repeat `npm run check:almost` and confirm the reported flag is now true.
+4. Open the same pre-Lock In conversation with two separate test accounts. Choose a question as one person. Check that the other still sees three unselected questions. Choose the same question as the second person and refresh the first panel. Both should see the match.
+5. Withdraw, refresh the other panel, and check that the match disappears. Confirm the chat transcript and Lock In state have not changed.
 
 ## Local two-account browser check
 

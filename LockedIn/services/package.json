@@ -18,6 +18,8 @@
 
           "prisma:generate": "cd api && prisma generate",
 
+          "check:almost": "tsx scripts/check-almost.mjs",
+
           "test": "vitest run",
 
           "test:watch": "vitest",

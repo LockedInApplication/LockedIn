@@ -61,18 +61,32 @@ it("celebrates a recent server-confirmed choice only once", () => {
   expect(shared).toContain("You <em>&amp;</em> Maya");
   expect(shared).toContain("You both chose to lock in today.");
   expect(shared).toContain('/scenes/lock-in.svg');
-  expect(renderToStaticMarkup(<TogetherHomeHeading {...props} now={now} locked />)).not.toContain('/scenes/lock-in.svg');
+  const quiet = renderToStaticMarkup(<TogetherHomeHeading {...props} now={now} locked />);
+  expect(quiet).toContain("/scenes/lock-in.svg");
+  expect(quiet).toContain("Locked in together.");
+  expect(quiet).not.toContain("<time");
   expect(shared).toContain('data-preset="moon"');
-  expect(renderToStaticMarkup(<TogetherHomeHeading {...props} now={now} lockedAt={recent} locked={false} />)).not.toContain('role="status"');
+  const unlocked = renderToStaticMarkup(<TogetherHomeHeading {...props} now={now} lockedAt={recent} locked={false} />);
+  expect(unlocked).not.toContain('role="status"');
+  expect(unlocked).not.toContain("/scenes/lock-in.svg");
   const earlier = new Date(2026, 2, 14, 12).toISOString();
   const later = Date.parse(earlier) + 212 * 86_400_000 + 1_000;
   const established = renderToStaticMarkup(<TogetherHomeHeading {...props} now={later} lockedAt={earlier} locked />);
-  expect(established).not.toContain('/scenes/lock-in.svg');
+  expect(established).toContain("/scenes/lock-in.svg");
   expect(established).toContain('role="status">Locked in since');
   expect(established).toContain("March 14</time> · <strong>212 days</strong>");
   expect(daysTogether(earlier, Date.parse(earlier) + 86_399_999)).toBe(0);
   expect(daysTogether(earlier, Date.parse(earlier) + 86_400_000)).toBe(1);
   expect(daysTogether("invalid", later)).toBeNull();
+});
+
+it("keeps the illustrated header after a week without repeating the first-day welcome", () => {
+  const html = renderToStaticMarkup(<TogetherHomeHeading locked userId="me"
+    user={{ name: "Devon" }} partner={{ name: "Maya" }}
+    lockedAt="2026-12-07T12:00:00Z" now={Date.parse("2026-12-14T12:00:00Z")} />);
+  expect(html).toContain("/scenes/lock-in.svg");
+  expect(html).toContain("<strong>7 days</strong>");
+  expect(html).not.toContain("You both chose to lock in today.");
 });
 
 it("shows only the next actual shared plan and links directly to it", () => {

@@ -13,7 +13,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/brandLogo";
-import ConfirmDialog from "@/components/ConfirmDialog";
 import { AtlasView } from "@/features/atlas";
 import { useAtlasPause } from "@/features/atlas/use-atlas-pause";
 import { CheckInTimeline, SessionStage } from "@/features/check-ins";
@@ -30,7 +29,8 @@ import ConversationSuggestionView from "../conversations/ConversationSuggestionV
 import conversationStyles from "../conversations/conversation-library.module.scss";
 import {useJourneyHistoryGuard} from './use-journey-history-guard';
 import { ManageTogetherLink, QuietTogetherHome, TogetherWelcome } from "./components/TogetherHome";
-import ManageTogether, { leaveTogetherDescription } from "./components/ManageTogether";
+import ManageTogether from "./components/ManageTogether";
+import { LeaveTogetherForm, QuietViewForm, TogetherEnded } from "./components/TogetherChoices";
 import togetherStyles from "./components/together-home.module.scss";
 import DirectLockIn from "@/features/messaging/DirectLockIn";
 import { conversationTopicAnchor, currentCheckInHref, discoveryVisibilityHref, ourWeekDetailHref, ourWeekSource, workspaceBack, workspaceHref } from "./journey.navigation";
@@ -54,7 +54,7 @@ export default function JourneyWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusyState] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [leaveSpaceId, setLeaveSpaceId] = useState<string | null>(null);
+  const [manageChoice, setManageChoice] = useState<{ spaceId: string; view: "quiet" | "leave" } | null>(null);
   const [activeView, , workspaceLocation] = useWorkspaceNavigation();
   const [invitationRevision,setInvitationRevision]=useState(0);
   const dirty=useRef(false);
@@ -345,6 +345,8 @@ export default function JourneyWorkspace() {
             onHome={()=>{if(confirmDiscard())navigateWorkspaceUrl('/journey');}}
             onBrowse={()=>{if(confirmDiscard())navigateWorkspaceUrl('/journey?view=conversations');}}
             onAccept={async()=>{await runAction(async()=>{const result=await journeyRequest<{started:boolean}>(`/api/journey/notifications/${encodeURIComponent(suggestionReference)}/conversation-suggestion`,{method:'POST'});if(result.started)navigateWorkspaceUrl(currentCheckInHref);},'Your conversation choice was saved.');}}/>
+        ) : !overview.relationship && overview.togetherEnded ? (
+          <TogetherEnded goodbye={overview.togetherEnded.goodbye} />
         ) : !overview.relationship ? (
           <TogetherWelcome canInvite={overview.canInviteToChat !== false} requiresLockIn={overview.canInviteToChat !== undefined}
             hasInboxActivity={overview.hasInboxActivity ?? Boolean(overview.directChats?.length || overview.pendingInvites.length)} />
@@ -421,6 +423,7 @@ export default function JourneyWorkspace() {
             openGame={targetQuery.get("game") === "connect-four"}
             gameAlertId={targetQuery.get("gameAlert") ?? undefined}
             relationshipId={overview.relationship.id} ownerId={overview.user.id} plans={overview.simplePlans ?? []}
+            hideTogetherDays={overview.relationship.quietView?.hideTogetherDays}
             onExpired={onExpired} letter={<TogetherLetter notes={notes} busy={busy} onBusy={setBusy}
               partnerName={overview.relationship.partner.name} gallery={null} now={Date.now()}
               onDirty={setDirty} onNavigate={openWorkspaceDestination} />} />
@@ -461,27 +464,39 @@ export default function JourneyWorkspace() {
             <EmptyWorkspace title="No check-ins to revisit yet." detail="Choose a topic to start answering privately." onAction={() => openWorkspaceDestination(workspaceHref("conversations"))} />
           )}
         </>) : activeView === "options" ? (
-          <ManageTogether conversationId={chatId} busy={busy} onNavigate={chrome.onNavigate}
-            onLeave={() => setLeaveSpaceId(overview.relationship?.id ?? null)} />
+          manageChoice?.spaceId === overview.relationship.id ? (
+            manageChoice.view === "quiet" ? <QuietViewForm key={overview.relationship.id} busy={busy}
+              value={overview.relationship.quietView ?? { hideTogetherDays: false, hideLittlePal: false, hideMemoryThrowbacks: false }}
+              onBack={() => { setNotice(null); setManageChoice(null); }}
+              onSave={value => {
+                if (busyRef.current) return;
+                void runAction(async () => {
+                  await journeyRequest(`/api/journey/relationships/${encodeURIComponent(manageChoice.spaceId)}/quiet-view`, {
+                    method: "PATCH", headers: { "X-Together-Owner": overview.user.id }, body: JSON.stringify(value),
+                  });
+                  setOverview(current => current?.relationship?.id === manageChoice.spaceId
+                    ? { ...current, relationship: { ...current.relationship, quietView: value } } : current);
+                  setManageChoice(null);
+                }, "Your view was saved. Your partner’s view hasn’t changed.");
+              }} /> : <LeaveTogetherForm key={overview.relationship.id} busy={busy}
+              onBack={() => { setNotice(null); setManageChoice(null); }}
+              onLeave={goodbye => {
+                if (busyRef.current) return;
+                void runAction(async () => {
+                  await journeyRequest(`/api/journey/relationships/${encodeURIComponent(manageChoice.spaceId)}/${goodbye ? "leave-with-goodbye" : "leave"}`, {
+                    method: "POST", headers: { "X-Together-Owner": overview.user.id },
+                    ...(goodbye ? { body: JSON.stringify({ goodbye }) } : {}),
+                  });
+                  await loadOverview();
+                  setManageChoice(null);
+                  navigateWorkspaceUrl(workspaceHref("home"));
+                });
+              }} />
+          ) : <ManageTogether conversationId={chatId} busy={busy} onNavigate={chrome.onNavigate}
+            onQuiet={() => { setNotice(null); setManageChoice({ spaceId: overview.relationship!.id, view: "quiet" }); }}
+            onLeave={() => { setNotice(null); setManageChoice({ spaceId: overview.relationship!.id, view: "leave" }); }} />
         ) : null}
       </main>
-      <ConfirmDialog
-        open={!!leaveSpaceId && leaveSpaceId === overview.relationship?.id}
-        title="Leave Together?"
-        description={leaveTogetherDescription + (dirty.current ? " Any unsaved changes here will be lost." : "")}
-        variant="together"
-        cancelLabel="Stay in Together"
-        confirmLabel="Leave Together"
-        onCancel={() => setLeaveSpaceId(null)}
-        onConfirm={() => {
-          if (busyRef.current || !leaveSpaceId || leaveSpaceId !== overview.relationship?.id) return;
-          setLeaveSpaceId(null);
-          void runAction(
-            () => journeyRequest(`/api/journey/relationships/${encodeURIComponent(leaveSpaceId)}/leave`, { method: "POST" }),
-            { message: "You left Together. Your Discovery visibility hasn’t changed.", reviewDiscovery: true },
-          );
-        }}
-      />
     </MemberChrome>
   );
 }

@@ -266,6 +266,9 @@ model Relationship {
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
   directLockedInAt DateTime?
+  leftTogetherAt DateTime?
+  goodbyeAuthorId String?
+  goodbyeText String?
 
   members             RelationshipMember[]
   intentionSessions   IntentionSession[]
@@ -1151,6 +1154,9 @@ model RelationshipMember {
   id             String @id @default(uuid())
   relationshipId String
   userId         String
+  hideTogetherDays Boolean @default(false)
+  hideLittlePal Boolean @default(false)
+  hideMemoryThrowbacks Boolean @default(false)
 
   relationship Relationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)

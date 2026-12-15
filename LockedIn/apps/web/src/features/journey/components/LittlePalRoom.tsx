@@ -67,9 +67,10 @@ function summaries(space: Space, plans: SimplePlan[], now: Date) {
   return { next, count: Number.isInteger(count) && count >= 0 ? count : null };
 }
 
-export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId, openCushions = false, cushionNames }: {
+export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, onExpired, openGame = false, gameAlertId, openCushions = false, cushionNames, hideTogetherDays }: {
   ownerId: string; relationshipId: string; plans: SimplePlan[]; letter: ReactNode; onExpired: () => void;
   openGame?: boolean; gameAlertId?: string; openCushions?: boolean; cushionNames: [string, string];
+  hideTogetherDays?: boolean;
 }) {
   const [showLetter, setShowLetter] = useState(false);
   const [openedLetter, setOpenedLetter] = useState(false);
@@ -206,10 +207,10 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
       {letter}
     </section> : null}
     <div className={styles.dates}><div>Next Date<strong>{next ? dayFormat(next) : "Nothing planned"}</strong></div>
-      <button type="button" aria-expanded={settings} onClick={() => setSettings(!settings)}>
+      {!hideTogetherDays ? <button type="button" aria-expanded={settings} onClick={() => setSettings(!settings)}>
         Days Together<strong>{count === null ? "No start date yet" : `${count.toLocaleString()} ${count === 1 ? "day" : "days"}`}</strong>
         <span>{value.proposal && !value.proposal.yours ? "Review start date" : value.startDay ? "Change start date" : "Set start date"}</span>
-      </button></div>
+      </button> : null}</div>
     {value.proposal && !value.proposal.yours && !settings ? <button onClick={() => setSettings(true)}>Review your partner’s start date</button> : null}
     {settings ? <section ref={settingsPanel} tabIndex={-1} className={`${styles.panel} ${styles.settingsPanel}`} aria-label="Little Pal settings">
       <h2>Days Together</h2>

@@ -35,7 +35,10 @@ export type JourneySession = {
   nextStep: JourneyNextStep | null;
 };
 
+export type QuietTogetherView = { hideTogetherDays: boolean; hideLittlePal: boolean; hideMemoryThrowbacks: boolean };
+
 export type JourneyOverview = {
+  togetherEnded?: { goodbye: string | null };
   messaging?: { enabled: boolean; conversationId: string | null };
   directChats?: DirectInboxChat[];
   hasInboxActivity?: boolean;
@@ -50,6 +53,7 @@ export type JourneyOverview = {
   }>;
   relationship: {
     id: string;
+    quietView?: QuietTogetherView;
     isMutuallyLockedIn?: boolean;
     mutuallyLockedInAt?: string;
     partner: { name: string; email: string; avatarPreset?:string };

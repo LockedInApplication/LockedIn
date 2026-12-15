@@ -12,6 +12,7 @@ import { directLockInView } from "../messaging/messaging-lock-in.service.js";
 import { isDiscoveryLockedIn } from "../discovery/discovery-lock-in.js";
 import { isDiscoveryHistoryAllowed } from "../discovery/discovery.config.js";
 import { listSimplePlans } from "../roadmap/simple-plan.service.js";
+import { pairClosure } from "../messaging/messaging-conversation.service.js";
 
 type OverviewUser = { id: string; email: string; name: string | null };
 
@@ -135,7 +136,18 @@ export async function buildJourneyOverview(userId: string, authenticatedUser?: O
       (relationship?.discoveryConnection?.state === "PROMOTED" ? relationship.discoveryConnection.lockedInAt : null);
     const hasInboxActivity = !relationship &&
       (pendingInvites.length > 0 || directChats.length > 0 || await hasDiscoveryInboxActivity(userId));
+    const own = relationship?.members.find(member => member.userId === userId);
+    const ended = !relationship ? await prisma.relationship.findFirst({
+      where: { status: "ENDED", leftTogetherAt: { not: null }, members: { some: { userId } } },
+      orderBy: [{ leftTogetherAt: "desc" }, { id: "desc" }],
+      select: { goodbyeAuthorId: true, goodbyeText: true, members: { select: { userId: true } } },
+    }) : null;
+    const author = ended?.goodbyeAuthorId;
+    const goodbye = author && author !== userId && ended.members.length === 2 &&
+      ended.members.some(member => member.userId === author) && !await pairClosure(prisma, author, userId)
+      ? ended.goodbyeText : null;
     return {
+      ...(ended ? { togetherEnded: { goodbye } } : {}),
       messaging: { enabled: messagingEnabled, conversationId: chat?.id ?? null },
       ...(directChats.length ? { directChats } : {}),
       hasInboxActivity,
@@ -157,6 +169,10 @@ export async function buildJourneyOverview(userId: string, authenticatedUser?: O
       relationship: relationship
         ? {
             id: relationship.id,
+            ...(own ? { quietView: {
+              hideTogetherDays: own.hideTogetherDays, hideLittlePal: own.hideLittlePal,
+              hideMemoryThrowbacks: own.hideMemoryThrowbacks,
+            } } : {}),
             isMutuallyLockedIn: !!mutuallyLockedInAt,
             ...(mutuallyLockedInAt ? { mutuallyLockedInAt: mutuallyLockedInAt.toISOString() } : {}),
             partner: {

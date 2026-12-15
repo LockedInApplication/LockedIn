@@ -7,10 +7,11 @@ import styles from "./manage-together.module.scss";
 
 export const leaveTogetherDescription = "Leaving ends Together for both of you. You’ll both lose access to this space, its plans and memories, and any chat linked to it. Your other chats stay open. Neither profile becomes visible in Discovery automatically.";
 
-export default function ManageTogether({ conversationId, busy, onLeave, onNavigate }: {
+export default function ManageTogether({ conversationId, busy, onLeave, onQuiet, onNavigate }: {
   conversationId: string | null;
   busy: boolean;
   onLeave: () => void;
+  onQuiet?: () => void;
   onNavigate: (href: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -44,6 +45,7 @@ export default function ManageTogether({ conversationId, busy, onLeave, onNaviga
       <h2 id="manage-together-choice">Your participation is always voluntary.</h2>
       <p>You can leave Together at any time.</p>
       <div className={styles.leaveActions}>
+        {onQuiet ? <button type="button" disabled={busy} onClick={onQuiet}>Quiet my view</button> : null}
         <button type="button" disabled={busy} onClick={onLeave}>Leave Together</button>
       </div>
     </section>

@@ -1,4 +1,5 @@
 "use client";
+import StoryPanel from "@/components/StoryPanel";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {journeyRequest, type JourneyOverview} from "@/lib/journey";
 import {knownPartnerName} from "@/features/journey/relationship-name";
@@ -106,7 +107,7 @@ function DiscoveryBrowse(){
   if(own.error)return <section role="alert"><p>{own.error}</p><button onClick={own.retry}>Try again</button></section>;
   if(!own.value)return <p role="status">Loading your profile…</p>;
   if(!own.value.published&&!own.value.paused&&!own.value.suspended&&(me.canManageProfile??me.canDiscover))return <section className={styles.card}>
-    <h1>Set up Discover</h1><p>Create a private draft, choose who you’re open to meeting, and publish when you’re ready.</p>
+    <StoryPanel scene="discover"><h1>Set up Discover</h1><p>Create a private draft, choose who you’re open to meeting, and publish when you’re ready.</p></StoryPanel>
     <div className={styles.actions}><button className={styles.primary} onClick={()=>void leave("/discover/profile")}>{own.value.draft?"Continue setup":"Set up your profile"}</button><button onClick={()=>void leave("/connections")}>Go to Inbox</button></div>
   </section>;
   if(matchingOpen)return <><h1>Discovery matching</h1><DiscoveryMatchPreferences onCancel={()=>setShowMatching(false)} onSaved={value=>{setShowMatching(false);restart();setSearchVersion(version=>version+1);setConfirmation(value.settings?"Matching preferences saved.":"");}}/></>;
@@ -115,8 +116,10 @@ function DiscoveryBrowse(){
     const paused=own.value.paused;
     return <div className={local.page}>
       <section className={local.hero} aria-labelledby="local-discovery-title">
-        <p className={local.eyebrow}>Local Discovery</p>
-        <h1 id="local-discovery-title">{paused?"Your visibility is paused.":"Confirm your current area."}</h1>
+        <StoryPanel scene="discover">
+          <p>Local Discovery</p>
+          <h1 id="local-discovery-title">{paused?"Your visibility is paused.":"Confirm your current area."}</h1>
+        </StoryPanel>
         <p className={local.intro}>{paused?"Your profile won’t appear in Discovery while visibility is paused. You can turn it back on below.":worldwide?"See people near your current area. We check only when you ask and use your broad area for up to 24 hours. Other people won’t see your location or distance.":"See people in the same supported area. We check only when you ask and keep only your metro area and when the check expires."} Existing chats and direct invites still work without it.</p>
         {!paused&&location.expiresAt?<p className={local.message} role="status">Your location check expired. Confirm again to keep browsing.</p>:!paused&&outsideArea&&!worldwide?<p className={local.message} role="status">You’re outside an area where Discovery is open right now.</p>:null}
         {confirmation?<p className={local.message} role="status">{confirmation}</p>:null}
@@ -169,8 +172,10 @@ function DiscoveryBrowse(){
   if(!worldwide&&own.value.published?.areaId===worldwideDiscoveryArea) return <section className={styles.card}><h1>Choose a city to use Discovery</h1><p>Update and publish your profile with a supported city before you browse again.</p><div className={styles.actions}><button className={styles.primary} onClick={()=>void leave("/discover/profile")}>Edit my profile</button><button onClick={()=>void leave("/connections")}>Go to Inbox</button></div></section>;
   const canSetDistance=!location&&distance.value&&(distance.value.configured||preference);
   return <><header className={styles.discoverHeading}>
-    <p className={styles.eyebrow}>{location?"Browse locally":preference?"Browse by distance":"Browse by city"}</p>
-    <h1>Discover</h1><p>Meet someone at your pace.</p>
+    <StoryPanel scene="discover">
+      <p>{location?"Browse locally":preference?"Browse by distance":"Browse by city"}</p>
+      <h1>Discover</h1><p>Meet someone at your pace.</p>
+    </StoryPanel>
   </header>
     <section className={styles.discoveryPanel} aria-label="Discovery controls">
     <div className={`${styles.actions} ${styles.browseActions}`}>{!location&&distance.value&&!preference?<label className={styles.areaPicker}>Explore an area<select ref={cityPicker} aria-label="Explore an area" className={styles.field} value={searchArea} onChange={event=>{setArea(event.target.value);restart();}}>{me.areas.map(area=><option key={area.id} value={area.id}>{area.label}</option>)}</select></label>:null}

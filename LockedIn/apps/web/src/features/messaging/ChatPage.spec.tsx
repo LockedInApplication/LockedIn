@@ -4,6 +4,15 @@ import { ChatPageBody, ConversationContent } from "./ChatPage";
 import type { ConversationMetadata } from "./messaging.types";
 const base: ConversationMetadata = { id: "conversation", partner: { publicName: "Sam", avatarPreset: "leaf" }, canChat: true, unavailableReason: null };
 describe("neutral Messages page", () => {
+  it("offers private questions only for eligible conversations", () => {
+    const render = (extra: Partial<ConversationMetadata>) => renderToStaticMarkup(
+      <ConversationContent userId="a" metadata={{ ...base, ...extra }} onAccessEnded={() => {}}/>
+    );
+    expect(render({ almostEnabled: true })).toContain("The Almost Question");
+    expect(render({})).not.toContain("The Almost Question");
+    expect(render({ almostEnabled: true, inTogether: true })).not.toContain("The Almost Question");
+    expect(render({ almostEnabled: true, canChat: false })).not.toContain("The Almost Question");
+  });
   it("keeps the chat mounted during a transient availability refresh failure", () => {
     const html = renderToStaticMarkup(<ChatPageBody userId="a" metadata={base} error="Could not refresh" retry={() => {}} onAccessEnded={() => {}}/>);
     expect(html).toContain("Could not refresh"); expect(html).toContain('aria-label="Sam"');

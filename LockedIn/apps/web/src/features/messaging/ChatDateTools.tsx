@@ -1,3 +1,4 @@
+import StoryPanel from "@/components/StoryPanel";
 import { useId, useRef, useState, type ReactNode } from "react";
 import DateSpots from "./DateSpots";
 import type { DatePlanView } from "./date-plans.types";
@@ -26,6 +27,7 @@ export default function ChatDateTools({ userId, dateSpotsConversationId, activeP
         event.preventDefault(); setOpen(false); clearSharedPlace(); toggle.current?.focus();
       }
     }}>
+      {open && !activePlan && !sharedPlace && dateSpotsConversationId ? <StoryPanel scene="date"><p>Find a place you’d like to share.</p></StoryPanel> : null}
       {open && activePlan && !sharedPlace ? <button type="button" onClick={onCurrentPlan}>View current date plan</button> : null}
       {dateSpotsConversationId ? <DateSpots key={dateSpotsConversationId} userId={userId} conversationId={dateSpotsConversationId}
         open={open} shared={sharedPlace} clearShared={clearSharedPlace} onIncoming={setIncoming} onAvailabilityChange={onVenueAvailability}/> : null}

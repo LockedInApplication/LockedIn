@@ -321,3 +321,11 @@
 .safety {margin-top:1rem;}
 .safety p {overflow-wrap:anywhere;}
 
+
+.dateSheet .planDialogTitle h3 {
+  font: 550 clamp(1.5rem, 5vw, 1.85rem)/1.15 var(--font-serif);
+  letter-spacing: -.025em;
+  color: #30273e;
+}
+.dateSheet { background: #fffaf3; border-color: #e7d8cd; }
+.dateSheet [data-scene="date"], .toolPanel [data-scene="date"] { margin-block-end: .85rem; }

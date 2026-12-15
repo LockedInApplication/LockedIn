@@ -13,6 +13,8 @@ it("offers an opt-in request without claiming Discovery is already paused", () =
 it("allows the sender to withdraw and the recipient to pass", () => {
   const sender = renderToStaticMarkup(<DirectLockIn {...props} state={{ state: "requested", requestId: "choice" }} />);
   const recipient = renderToStaticMarkup(<DirectLockIn {...props} state={{ state: "received", requestId: "choice" }} />);
+  expect(sender).not.toContain("/scenes/lock-in.svg");
+  expect(recipient).not.toContain("/scenes/lock-in.svg");
   expect(sender).toContain(">Withdraw request</button>");
   expect(sender).not.toContain(">Lock in together</button>");
   expect(recipient).toContain(">Lock in together</button>");
@@ -20,6 +22,8 @@ it("allows the sender to withdraw and the recipient to pass", () => {
 });
 
 it("offers Together after mutual confirmation and does not duplicate a link inside Together", () => {
-  expect(renderToStaticMarkup(<DirectLockIn {...props} state={{ state: "locked" }} />)).toContain('href="/journey">Open Together');
+  const locked = renderToStaticMarkup(<DirectLockIn {...props} state={{ state: "locked" }} />);
+  expect(locked).toContain("/scenes/lock-in.svg");
+  expect(locked).toContain('href="/journey">Open Together');
   expect(renderToStaticMarkup(<DirectLockIn {...props} state={{ state: "locked" }} inTogether />)).toBe("");
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import StoryPanel from "@/components/StoryPanel";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import DenWorkshop from "@/features/den-workshop/DenWorkshop";
 import { useDiscoveryResource } from "@/features/discovery/use-discovery-resource";
@@ -176,8 +177,11 @@ export default function LittlePalRoom({ ownerId, relationshipId, plans, letter, 
   const artwork = value.pet ? "fox" : "empty";
   const openLetter = () => { setOpenedLetter(true); setShowLetter(true); };
   return <section className={`${styles.room}${showWorkshop ? ` ${styles.roomExpanded}` : ""}`}>
-    <header><div><p className={styles.eyebrow}>Our Little Pal</p><h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1></div>
-      <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button></header>
+    <StoryPanel scene="home">
+      <p>Our Little Pal</p>
+      <h1>{value.pet ? `${value.pet.name}’s home` : "A little home for two"}</h1>
+      <button aria-expanded={settings} onClick={() => setSettings(!settings)}>Settings</button>
+    </StoryPanel>
     {value.pet ? showCushions ? <LittlePalCushions endpoint={endpoint} ownerId={ownerId} name={value.pet.name} onExpired={onExpired} cushionNames={cushionNames} />
       : <button type="button" onClick={() => setShowCushions(true)}>Sit with me</button> : null}
     {!(value.pet && showCushions) ? <div className={styles.scene}>

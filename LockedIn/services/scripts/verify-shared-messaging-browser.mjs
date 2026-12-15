@@ -86,7 +86,11 @@ try {
   browser=await chromium.launch({channel:process.env.LOCKEDIN_BROWSER_CHANNEL || "chrome",headless:true});
   const errors=[], contexts=new Map();
   async function pageFor(u) { const context=await browser.newContext({viewport:{width:393,height:852},reducedMotion:"reduce"});await context.addCookies([u.cookie]);const page=await context.newPage();page.setDefaultTimeout(20000);page.on("pageerror",error=>errors.push(error.message));contexts.set(u.id,context);return page; }
-  if (almostScenario) {
+  if (process.env.LOCKEDIN_BROWSER_SCENARIO === "roulette") {
+    const { verifyRoulette } = await import("./verify-roulette-browser.mjs");
+    await verifyRoulette({ prisma, base, a, b, pageFor, artifacts });
+    assert.deepEqual(errors, [], "No browser runtime errors");
+  } else if (almostScenario) {
     const { verifyAlmost } = await import("./verify-almost-browser.mjs");
     await verifyAlmost({ prisma, base, a, b, pageFor, artifacts });
     assert.deepEqual(errors, [], "No browser runtime errors");

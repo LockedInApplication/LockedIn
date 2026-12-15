@@ -1,3 +1,4 @@
+import { roulette, rouletteInput } from "./date-roulette.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
@@ -15,6 +16,23 @@ import { dateSpotsAvailable } from "../date-spots/date-spots-config.js";
 export async function registerDatePlanRoutes(server: FastifyInstance) {
   const path = "/api/messaging/conversations/:id/date-plans";
   const planParams = chatParams.extend({ planId: z.string().uuid() });
+  server.route({
+    method: ["GET", "POST"], url: path + "/roulette", bodyLimit: 1024,
+    async handler(request, reply) {
+      reply.header("Cache-Control", "private, no-store");
+      const write = request.method === "POST";
+      const userId = write ? (await requireAccountMutationIdentity(request, reply, "x-messaging-owner"))?.userId
+        : (await requireUser(request, reply))?.id;
+      if (!userId) return;
+      if (!datePlansEnabled()) return sendError(reply, 404, chatMissing.error);
+      const params = chatParams.safeParse(request.params);
+      const input = write ? rouletteInput.safeParse(request.body) : undefined;
+      if (!params.success || !emptyChatInput.safeParse(request.query).success || (input && !input.success))
+        return sendError(reply, 400, "Invalid roulette request.");
+      const result = await prisma.$transaction(tx => roulette(tx, params.data.id, userId, input?.data));
+      return respondMessaging(reply, userId, result);
+    },
+  });
   server.get(path, async (request, reply) => {
     reply.header("Cache-Control", "private, no-store");
     const user = await requireUser(request, reply); if (!user) return;

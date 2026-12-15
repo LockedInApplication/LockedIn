@@ -173,17 +173,18 @@ export function QuietTogetherHome({ overview, memories, letter, onNavigate, conf
   const lockedTogether = relationship.isMutuallyLockedIn === true;
   const chatId = overview.messaging?.enabled ? overview.messaging.conversationId : null;
   const nextUp = getTogetherNextUp(overview);
+  const quiet = relationship.quietView;
   return <div className={styles.quietHome}>
     <header className={styles.quietHeader}>
       <TogetherHomeHeading user={{ ...overview.user, name: overview.user.name || overview.user.email }} userId={overview.user.id}
-        partner={relationship.partner} locked={lockedTogether} lockedAt={relationship.mutuallyLockedInAt} now={now} />
+        partner={relationship.partner} locked={lockedTogether} lockedAt={quiet?.hideTogetherDays ? undefined : relationship.mutuallyLockedInAt} now={now} />
       <ManageTogetherLink onNavigate={onNavigate} />
     </header>
-    {lockedTogether ? <TogetherLetter {...letter} partnerName={relationship.partner.name} gallery={memories.gallery} now={now} onNavigate={onNavigate}
+    {lockedTogether ? <TogetherLetter {...letter} partnerName={relationship.partner.name} gallery={quiet?.hideMemoryThrowbacks ? null : memories.gallery} now={now} onNavigate={onNavigate}
       firstNote={{ key: `lockedin:first-note:${overview.user.id}:${relationship.id}`,
         recent: !!relationship.mutuallyLockedInAt && Math.abs(now - Date.parse(relationship.mutuallyLockedInAt)) < 86_400_000 }} /> : null}
-    <WorkspaceNav section="home" lockedTogether={lockedTogether} onNavigate={onNavigate} />
-    {lockedTogether ? <TogetherWeekPreview key={relationship.id} relationshipId={relationship.id} userId={overview.user.id}
+    <WorkspaceNav section="home" lockedTogether={lockedTogether} onNavigate={onNavigate} hideLittlePal={quiet?.hideLittlePal} />
+    {lockedTogether && !quiet?.hideMemoryThrowbacks ? <TogetherWeekPreview key={relationship.id} relationshipId={relationship.id} userId={overview.user.id}
       revision={revision} onNavigate={onNavigate} onExpired={onExpired}/> : null}
     {chatId ? <TogetherChatActions conversationId={chatId} partnerName={relationship.partner.name} confirmLeave={confirmLeave} /> : null}
     {nextUp?.kind === "check-in" ? <NextUpLink label="Your turn" href={nextUp.href} title={nextUp.title} detail={nextUp.detail} onOpen={onNavigate} />

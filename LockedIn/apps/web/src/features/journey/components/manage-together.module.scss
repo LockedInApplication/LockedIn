@@ -64,3 +64,67 @@
   svg, a > span:last-child { color: var(--love-wine); }
   a > span:last-child { font-size: 1.3rem; line-height: 1; }
 }
+.choice {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 34rem);
+  margin: 1rem auto 3rem;
+  color: var(--ink, #2f1938);
+  h1 { font: 650 clamp(2.25rem, 6vw, 3.8rem)/1.04 var(--font-serif, Georgia); margin: .4rem 0; }
+  p { margin: 0; line-height: 1.5; }
+  button, textarea { font: inherit; }
+  button, > a { min-height: 44px; }
+  :is(button, a, input, summary, textarea):focus-visible { outline: 2px solid #6b397d; outline-offset: 3px; }
+  button:disabled { opacity: .55; cursor: default; }
+}
+.quietChoices, .noteBox {
+  margin: .25rem 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 1rem;
+  padding: .75rem 1rem;
+  background: var(--connection-lilac, #efe7f9);
+}
+.quietChoices label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3rem;
+  font-weight: 650;
+  cursor: pointer;
+  & + label { border-top: 1px solid #39264925; }
+}
+.quietChoices input {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 2.8rem;
+  height: 1.55rem;
+  margin: 0;
+  border-radius: 999px;
+  background: #746780;
+  border: 2px solid transparent;
+  cursor: pointer;
+  &::before { content: ""; display: block; width: 1.15rem; height: 1.15rem; margin: .075rem; border-radius: 50%; background: white; }
+  &:checked { background: #41204e; }
+  &:checked::before { margin-inline-start: auto; }
+}
+.noteBox {
+  label { display: block; margin-bottom: .55rem; font-weight: 650; }
+  textarea { display: block; box-sizing: border-box; width: 100%; padding: .75rem; border: 1px solid #82738f; border-radius: .65rem; background: #fffdfa; color: inherit; resize: vertical; }
+  summary { min-height: 44px; align-content: center; cursor: pointer; }
+  summary span { margin-inline-start: .7rem; text-decoration: underline; }
+}
+.goodbyeText { white-space: pre-wrap; overflow-wrap: anywhere; padding: .45rem 0; }
+.saveChoice, .leaveChoice {
+  width: 100%;
+  border-radius: .85rem;
+  padding: .8rem 1rem;
+  border: 1px solid #6a3452;
+  color: white;
+  background: #672b48;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.saveChoice { background: #41204e; border-color: #41204e; }
+.goBack { justify-self: center; display: inline-grid; place-items: center; background: none; border: 0; color: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }

@@ -2,7 +2,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../lib/prisma.js";
 import { lockDiscoveryUsers } from "../discovery/discovery-locks.js";
 import { notificationBroker } from "../notifications/notification.broker.js";
-import { ensureRelationshipConversation } from "./messaging-conversation.service.js";
+import { ensureRelationshipConversation, pairClosure } from "./messaging-conversation.service.js";
 
 export async function closeUnbackfilledRelationshipChatsUnderLock(tx: Prisma.TransactionClient, memberId: string, reason: "BLOCK" | "SUSPENSION", partnerId?: string) {
   const relationships = await tx.relationship.findMany({
@@ -42,7 +42,7 @@ export async function closeRelationshipConversationUnderLock(tx: Prisma.Transact
   await tx.chatConversation.updateMany({ where: { id: c.id, closedAt: null }, data: { closedAt: new Date(), closureReason: "RELATIONSHIP_ENDED" } });
   await tx.dateSpotRequest.deleteMany({ where: { conversationId: c.id } });
 }
-export async function leaveMessagingRelationship(relationshipId: string, actorId: string) {
+export async function leaveMessagingRelationship(relationshipId: string, actorId: string, goodbye?: string) {
   const recipients = await prisma.$transaction(async tx => {
     const before = await tx.relationshipMember.findMany({ where: { relationshipId } });
     if (!before.some(m => m.userId === actorId)) return null;
@@ -50,8 +50,17 @@ export async function leaveMessagingRelationship(relationshipId: string, actorId
     await tx.$queryRaw`SELECT id FROM "Relationship" WHERE id = ${relationshipId} FOR UPDATE`;
     const current = await tx.relationship.findUnique({ where: { id: relationshipId }, include: { members: true } });
     if (!current?.members.some(m => m.userId === actorId)) return null;
+    if (current.status !== "ACTIVE") return goodbye ? null : [];
+    if (goodbye) {
+      const peer = current.members.find(m => m.userId !== actorId);
+      if (current.members.length !== 2 || !peer || await pairClosure(tx, actorId, peer.userId)) return null;
+      const chat = await tx.chatConversation.findUnique({ where: { relationshipId }, select: { closedAt: true } });
+      if (chat?.closedAt) return null;
+    }
     await closeRelationshipConversationUnderLock(tx, relationshipId);
-    await tx.relationship.update({ where: { id: relationshipId }, data: { status: "ENDED" } });
+    await tx.relationship.update({ where: { id: relationshipId }, data: {
+      status: "ENDED", leftTogetherAt: new Date(), ...(goodbye ? { goodbyeAuthorId: actorId, goodbyeText: goodbye } : {}),
+    } });
     await tx.notification.updateMany({ where: { relationshipId, resolvedAt: null }, data: { resolvedAt: new Date() } });
     return current.members.map(m => m.userId);
   });

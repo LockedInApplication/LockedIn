@@ -17,14 +17,15 @@ const talkEntries: Entry[] = [
   { view: "atlas", title: "Atlas", cue: "Find shared words", detail: "Explore what words like trust and closeness mean to each of you.", path: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z" },
 ];
 
-export default function WorkspaceNav({ section, lockedTogether, onNavigate }: {
+export default function WorkspaceNav({ section, lockedTogether, onNavigate, hideLittlePal }: {
   section: "home" | "talk";
   lockedTogether: boolean;
+  hideLittlePal?: boolean;
   onNavigate: (href: string) => void;
 }) {
   const entries = section === "home" ? homeEntries : talkEntries;
   return <nav className={styles.navigation} data-layout={section} aria-label={section === "home" ? "Together sections" : "Talk sections"}>
-    {entries.filter(entry => !entry.lockedOnly || lockedTogether).map(({ view, title, detail, path, cue }) => {
+    {entries.filter(entry => (!entry.lockedOnly || lockedTogether) && (!hideLittlePal || entry.view !== "little-pal")).map(({ view, title, detail, path, cue }) => {
       const href = workspaceHref(view);
       return <Link key={view} className={styles.row} href={href} data-talk-card={cue ? view : undefined}
         onNavigate={event => { event.preventDefault(); onNavigate(href); }}>

@@ -76,8 +76,9 @@
 .currentAction { margin-block: 24px; scroll-margin-top: 96px; }
 .currentAction:focus-visible { outline: 3px solid var(--plum); outline-offset: 8px; border-radius: 8px; }
 
+main.home { padding-top: clamp(1rem, 2.5vw, 2rem); }
+
 @media (max-width: 700px) {
-  .home { padding-top: 18px; }
   .card { grid-template-columns: minmax(0, 1fr); }
   .card button { width: 100%; }
   .currentAction { scroll-margin-top: 80px; }

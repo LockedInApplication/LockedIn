@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "Caveat";
+  src: url("/fonts/caveat-500.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+
 main.welcomeMain {
   width: min(86rem, calc(100% - 2 * var(--editorial-gutter, 1rem)));
   padding-block: clamp(1.25rem, 3vw, 2.6rem) clamp(2rem, 7vw, 5rem);
@@ -216,6 +223,36 @@ main.welcomeMain {
   align-items: start;
   gap: .4rem;
 }
+.quietHeader[data-illustrated="true"] {
+  position: relative;
+  > [data-scene] { margin-block-end: 0; }
+  .optionsLink {
+    position: absolute;
+    inset: .65rem .65rem auto auto;
+    width: 44px;
+    height: 44px;
+    background: #fffaf3ed;
+    box-shadow: 0 2px 8px #24163422;
+    &:hover { background: white; }
+  }
+}
+.sharedPause {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-height: 52px;
+  padding: .7rem 1rem;
+  border: 1px solid #c3ded8;
+  border-radius: 1rem;
+  font: 600 1rem/1.35 var(--font-sans);
+  color: #27584f;
+  background: #e4f2ed;
+  cursor: pointer;
+  text-align: start;
+  &:hover { background: #d7ebe5; }
+  span:first-child { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; background: #ffffffab; border-radius: 50%; }
+  span:last-child { margin-left: auto; font-size: 1.5rem; }
+}
 .paired {
   display: grid;
   justify-items: start;
@@ -266,9 +303,21 @@ main.welcomeMain {
   &:hover { text-decoration: underline; }
   &:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 }
-.weekPreview { display: grid; gap: .7rem; min-inline-size: 0; }
+.weekPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  background: radial-gradient(#decabb88 .8px, transparent 1px) 0 0 / 14px 14px, #fbf3e7;
+  border: 1px solid #ebddcd;
+  border-radius: 1.25rem;
+}
 .weekPreview > p { color: var(--love-muted); }
 .weekHeading {
+  flex: 1 1 15rem;
   display: flex;
   flex-wrap: wrap;
   gap: .35rem 1rem;
@@ -276,24 +325,47 @@ main.welcomeMain {
   justify-content: space-between;
   h2 { font: 600 clamp(1.55rem, 4vw, 2.35rem)/1.15 var(--font-serif); }
 }
-.weekPhotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem; list-style: none; }
+.weekPhotos {
+  display: flex;
+  flex: 1 1 18rem;
+  justify-content: center;
+  max-width: 27rem;
+  min-width: 0;
+  list-style: none;
+  padding: .65rem .25rem;
+  gap: .7rem;
+  li { flex: 1; min-width: 0; max-width: 12rem; transform: rotate(-3deg); }
+  li + li { transform: rotate(3deg); }
+}
 .weekPhoto {
   display: grid;
-  overflow: hidden;
-  border: 1px solid var(--brand-rule);
-  border-radius: 16px;
-  background: var(--paper);
+  position: relative;
+  padding: .55rem;
+  border-radius: .22rem;
+  background: #fffefa;
   color: var(--ink);
   text-decoration: none;
-  box-shadow: var(--love-letter-shadow);
-  strong { padding: .65rem .85rem; font: 600 1.2rem/1.2 var(--font-serif); overflow-wrap: anywhere; }
+  box-shadow: 0 3px 9px #50362522, 0 1px 2px #50362516;
+  &::before {
+    content: "";
+    position: absolute;
+    top: -.42rem;
+    left: 28%;
+    width: 44%;
+    height: 1.1rem;
+    background: repeating-linear-gradient(45deg, #f3cc87cc 0 5px, #f7db9ccc 5px 10px);
+    transform: rotate(-4deg);
+    z-index: 1;
+  }
+  strong { font: 500 1.45rem/1.15 "Caveat", var(--font-serif); overflow-wrap: anywhere; padding: .36rem .15rem .1rem; }
+  time { font-size: .74rem; color: var(--love-muted); padding-inline: .15rem; }
   &:hover strong { text-decoration: underline; }
 }
 .weekPhoto .weekImage {
   display: block;
   inline-size: 100%;
   block-size: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 4 / 3;
   border-radius: 0;
   background: var(--love-blush);
   img { inline-size: 100%; block-size: 100%; object-fit: cover; }
@@ -333,7 +405,10 @@ main.welcomeMain {
   padding: 1.05rem clamp(1rem, 4vw, 1.5rem) .6rem;
   border: 1px solid var(--love-rule);
   border-radius: 18px;
-  background: var(--connection-peach, var(--love-letter));
+  background:
+    repeating-linear-gradient(0deg, #a26a5009 0 1px, transparent 1px 3px),
+    radial-gradient(#8f543322 .5px, transparent .9px) 0 0 / 5px 5px,
+    linear-gradient(110deg, #fff0dd, #f9dccb);
   box-shadow: var(--love-letter-shadow);
   overflow-wrap: anywhere;
 
@@ -346,18 +421,21 @@ main.welcomeMain {
 }
 .letterSeal {
   position: absolute;
-  inset: -.7rem 1.05rem auto auto;
+  inset: .9rem 1rem auto auto;
   display: grid;
   place-items: center;
-  inline-size: 2.15rem;
-  block-size: 2.15rem;
-  border-radius: 50%;
-  background: var(--love-wine);
-  color: var(--love-letter);
-  svg { inline-size: 1.15rem; }
+  width: 2.85rem;
+  height: 2.85rem;
+  transform: rotate(12deg);
+  border-radius: 49% 46% 52% 44%;
+  background: linear-gradient(145deg, #d86870, #973149);
+  color: #ffcfac;
+  box-shadow: inset 2px 2px 2px #ffb49999, 0 3px 0 #862c41, 0 5px 6px #65263230;
+  &::before { content: ""; position: absolute; inset: 4px; border: 2px solid #852e4277; border-radius: 50%; }
+  svg { width: 1.25rem; filter: drop-shadow(0 -1px 1px #661a34); }
 }
 .letterLabel {
-  padding-inline-end: 1.85rem;
+  padding-inline-end: 3.35rem;
   color: var(--love-wine);
   font-size: .82rem;
   font-weight: 650;
@@ -369,7 +447,10 @@ main.welcomeMain {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
   overflow: hidden;
-  font: 550 clamp(1.4rem, 4.8vw, 2.15rem)/1.25 var(--font-serif);
+  width: 100%;
+  padding-inline-end: 2.7rem;
+  font: 500 clamp(1.65rem, 4.8vw, 2.2rem)/1.28 "Caveat", var(--font-serif);
+  background: repeating-linear-gradient(transparent 0 calc(1.28em - 1px), #ab6e542a calc(1.28em - 1px) 1.28em);
   color: var(--love-ink);
   &[data-full] { display: block; white-space: pre-wrap; overflow: visible; }
 }

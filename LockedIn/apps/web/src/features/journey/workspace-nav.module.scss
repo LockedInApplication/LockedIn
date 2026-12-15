@@ -37,24 +37,31 @@
 .copy small { color: var(--member-muted, var(--brand-muted)); font-size: .8rem; line-height: 1.35; }
 .chevron { padding-inline: .22rem; color: var(--love-wine); font-size: 1.25rem; }
 .navigation[data-layout="home"] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: .7rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: clamp(.6rem, 1.5vw, 1rem);
   .row {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    align-content: center;
-    gap: .45rem;
-    min-block-size: 6.25rem;
-    padding: .65rem .4rem;
-    border: 1px solid transparent;
-    border-radius: 16px;
-    background: var(--connection-lilac, var(--love-blush));
-    color: var(--action);
+    align-content: start;
+    gap: .35rem;
+    padding: .65rem .5rem .9rem;
+    border: 1px solid #3922440c;
+    border-radius: 1.1rem;
+    background: #efe7fa;
+    color: #382747;
     text-align: center;
-    &:hover { border-color: var(--brand-outline); }
+    &:hover { border-color: #86668e; }
   }
-  .icon { background: transparent; }
-  .icon svg { inline-size: 24px; block-size: 24px; }
+  [data-home-card="roadmap"] { background: #fbe6d9; }
+  [data-home-card="memories"] { background: #deefeb; }
+  [data-home-card="little-pal"] { background: #fcf0d8; }
+  .icon {
+    width: min(100%, 11rem);
+    height: auto;
+    background: transparent;
+    img { width: 100%; height: auto; }
+  }
+  .copy strong { font: 600 clamp(1.05rem, 2vw, 1.25rem)/1.2 var(--font-serif); }
   .copy small, .chevron { display: none; }
 }
 .navigation[data-layout="talk"] {
@@ -86,6 +93,11 @@
 }
 @media (max-width: 560px) {
   .navigation[data-layout="talk"] { grid-template-columns: minmax(0, 1fr); }
-  .navigation[data-layout="home"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .navigation[data-layout="home"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    .row:last-child:nth-child(3) { grid-column: 1 / -1; }
+  }
 }
 @media (prefers-reduced-motion: reduce) { .row { transition: none; } }

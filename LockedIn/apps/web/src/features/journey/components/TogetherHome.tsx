@@ -177,7 +177,7 @@ export function QuietTogetherHome({ overview, memories, letter, onNavigate, conf
   const nextUp = getTogetherNextUp(overview);
   const quiet = relationship.quietView;
   return <div className={styles.quietHome}>
-    <header className={styles.quietHeader}>
+    <header className={styles.quietHeader} data-illustrated={lockedTogether}>
       <TogetherHomeHeading user={{ ...overview.user, name: overview.user.name || overview.user.email }} userId={overview.user.id}
         partner={relationship.partner} locked={lockedTogether} lockedAt={quiet?.hideTogetherDays ? undefined : relationship.mutuallyLockedInAt} now={now} />
       <ManageTogetherLink onNavigate={onNavigate} />
@@ -194,6 +194,8 @@ export function QuietTogetherHome({ overview, memories, letter, onNavigate, conf
     {children}
   </div>;
 }
+
+const photoDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function TogetherWeekPreview({ relationshipId, userId, revision, onNavigate, onExpired }: {
   relationshipId: string; userId: string; revision: number; onNavigate: (href: string) => void; onExpired: () => void;
@@ -212,6 +214,7 @@ function TogetherWeekPreview({ relationshipId, userId, revision, onNavigate, onE
         onNavigate={event => { event.preventDefault(); onNavigate(href); }}>
         <MemoryThumbnail className={styles.weekImage} base={memoryPath(relationshipId)} photo={photo}/>
         <strong>{photo.title}</strong>
+        <time dateTime={photo.sharedAt}>{photoDay.format(new Date(photo.sharedAt))}</time>
       </Link></li>;
     })}</ul> : error ? <p>Preview unavailable. You can still open the recap to try again.</p>
       : value ? <p>No shared photos in this recap yet.</p> : <p role="status">Opening your recap…</p>}

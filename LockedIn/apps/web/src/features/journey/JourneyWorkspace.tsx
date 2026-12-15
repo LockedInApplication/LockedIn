@@ -356,7 +356,9 @@ export default function JourneyWorkspace() {
             revision={quietRevision + roomRevision} onExpired={onExpired}
             onNavigate={openWorkspaceDestination} confirmLeave={() => !busy && confirmDiscard()}>
             {sharedPause.snapshot?.pause && sharedPause.snapshot.pause.status !== "completed" ?
-              <button type="button" onClick={() => openWorkspaceDestination("/journey?view=atlas&word=space")}>Open your shared pause</button> : null}
+              <button type="button" className={togetherStyles.sharedPause} onClick={() => openWorkspaceDestination("/journey?view=atlas&word=space")}>
+                <span aria-hidden="true">Ⅱ</span> Open your shared pause <span aria-hidden="true">›</span>
+              </button> : null}
             {chatId && overview.lockIn && overview.lockIn.state !== "locked"
               ? <DirectLockIn userId={overview.user.id} conversationId={chatId} state={overview.lockIn} inTogether onRefresh={requestQuietRefresh}/>
               : null}

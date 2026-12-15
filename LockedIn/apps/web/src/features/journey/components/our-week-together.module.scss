@@ -108,3 +108,31 @@
     text-decoration: underline;
   }
 }
+
+.recap .group:has(.thumbnail) {
+  background: radial-gradient(#decabb88 .8px, transparent 1px) 0 0 / 14px 14px, #fbf3e7;
+  border: 1px solid #ebddcd;
+  border-radius: 1.2rem;
+  padding: 1rem;
+  ul { gap: 1rem; }
+  h2 { margin-bottom: .95rem; }
+  .item {
+    position: relative;
+    grid-template-columns: clamp(4rem, 19vw, 6rem) minmax(0, 1fr) auto;
+    background: #fffefa;
+    border-radius: .25rem;
+    box-shadow: 0 3px 9px #50362516;
+    &::before {
+      content: "";
+      position: absolute;
+      top: -.52rem;
+      left: 1.5rem;
+      width: 3rem;
+      height: 1rem;
+      background: #f3cc87cc;
+      transform: rotate(-5deg);
+    }
+  }
+  .thumbnail { width: 100%; height: auto; aspect-ratio: 1; border-radius: 0; }
+  .copy strong { font: 500 1.45rem/1.1 "Caveat", var(--font-serif); }
+}

@@ -145,7 +145,7 @@ export function TogetherHomeHeading({ user, userId, partner, locked, lockedAt, n
         : <>Locked in since <time dateTime={lockedAt}>{lockDate.format(new Date(lockedAt))}</time>{" · "}<strong>{days} {days === 1 ? "day" : "days"}</strong></>}</p> : null}
     </div>
   </section>;
-  return locked && days === 0 ? <StoryPanel scene="lock-in">{heading}</StoryPanel> : heading;
+  return locked ? <StoryPanel scene="lock-in">{heading}</StoryPanel> : heading;
 }
 
 export function ManageTogetherLink({ onNavigate }: { onNavigate: (href: string) => void }) {

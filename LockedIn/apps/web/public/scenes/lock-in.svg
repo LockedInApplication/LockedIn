@@ -1,4 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" fill="none">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .spark { animation: twinkle 2.3s ease-in-out 2; }
+      .spark:nth-of-type(even) { animation-delay: .3s; }
+      #bulbs { animation: glow 2.4s ease-in-out 2; }
+      .reflection { animation: ripple 2.4s ease-in-out 2; }
+      @keyframes twinkle { 50% { opacity: .32; } }
+      @keyframes glow { 50% { filter: drop-shadow(0 0 6px #ffe88e); } }
+      @keyframes ripple { 50% { transform: translateX(6px); opacity: .5; } }
+    }
+  </style>
   <defs>
     <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#423566"/><stop offset=".82" stop-color="#e89298"/></linearGradient>
     <g id="tree">
@@ -13,12 +24,12 @@
   <path fill="url(#sky)" d="M0 0h600v260H0z"/>
   <circle cx="300" cy="126" r="93" fill="#ffdc9b"/>
   <g id="star" fill="#ffe4b2"><path d="M0-11Q1-1 8 0 1 1 0 11-1 1-8 0-1-1 0-11"/></g>
-  <use href="#star" x="167" y="44"/><use href="#star" x="85" y="91"/><use href="#star" x="431" y="86"/><use href="#star" x="503" y="35"/>
+  <use class="spark" href="#star" x="167" y="44"/><use class="spark" href="#star" x="85" y="91"/><use class="spark" href="#star" x="431" y="86"/><use class="spark" href="#star" x="503" y="35"/>
   <g fill="#fff2cf"><circle cx="45" cy="54" r="2"/><circle cx="142" cy="79" r="3"/><circle cx="202" cy="18" r="2"/><circle cx="407" cy="52" r="2"/><circle cx="544" cy="78" r="3"/></g>
   <path fill="#70619a" d="m0 128 93-52 123 77 134-11 105-34 79-39 66 32v103H0"/>
   <path fill="#46476f" d="M0 121q300 108 600-16v89H0z"/>
   <path fill="#986c98" d="M0 180h600v80H0z"/>
-  <path stroke="#f5ae86" stroke-width="4" stroke-linecap="round" d="M220 206h162m-137 10h73m-42 12h59m-76 12h51"/>
+  <path class="reflection" stroke="#f5ae86" stroke-width="4" stroke-linecap="round" d="M220 206h162m-137 10h73m-42 12h59m-76 12h51"/>
   <path stroke="#fcd9ae" stroke-width="2" d="M0 14q110 96 192-14m216 0q82 110 192 14"/>
   <g id="bulbs" fill="#fff1bc"><circle cx="29" cy="36" r="6"/><circle cx="71" cy="54" r="6"/><circle cx="117" cy="58" r="6"/><circle cx="156" cy="38" r="6"/></g>
   <use href="#bulbs" transform="translate(600) scale(-1 1)"/>

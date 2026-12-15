@@ -88,7 +88,7 @@ try {
   async function pageFor(u) { const context=await browser.newContext({viewport:{width:393,height:852},reducedMotion:"reduce"});await context.addCookies([u.cookie]);const page=await context.newPage();page.setDefaultTimeout(20000);page.on("pageerror",error=>errors.push(error.message));contexts.set(u.id,context);return page; }
   if (almostScenario) {
     const { verifyAlmost } = await import("./verify-almost-browser.mjs");
-    await verifyAlmost({ prisma, base, a, b, pageFor });
+    await verifyAlmost({ prisma, base, a, b, pageFor, artifacts });
     assert.deepEqual(errors, [], "No browser runtime errors");
   } else if (exitScenario) {
     await verifyTogetherExit({ browser, prisma, base, outbox, alex: a, alexPage: await pageFor(a), sampleArea, sampleVenue, artifacts });

@@ -114,11 +114,25 @@ it("opens the main chat without a draft and has no separate prompt shortcut", ()
 it("puts the four approved shortcuts in the home navigation", () => {
   const html = renderToStaticMarkup(<WorkspaceNav section="home" lockedTogether onNavigate={() => {}} />);
   expect(html.match(/<a\b/g)).toHaveLength(4);
+  for (const scene of ["talk", "roadmap", "memories", "little-pal"]) {
+    expect(html).toContain(`/together/${scene}.svg`);
+  }
   expect(html).toContain('href="/journey?view=talk"');
   expect(html).toContain('href="/journey?view=roadmap"');
   expect(html).toContain('href="/journey?view=memories"');
   expect(html).toContain('href="/journey?view=little-pal"');
   expect(html).not.toMatch(/view=(atlas|chapters|conversations|room-to-talk)/);
+});
+
+it("respects Quiet Together when displaying the scrapbook and shortcut art", () => {
+  const html = renderToStaticMarkup(<QuietTogetherHome {...recap}
+    overview={{ ...overview, relationship: { ...overview.relationship!, quietView: {
+      hideLittlePal: true, hideTogetherDays: true, hideMemoryThrowbacks: true,
+    } } }} memories={emptyMemories} letter={letter} onNavigate={() => {}} confirmLeave={() => true} />);
+  expect(html).toContain("/together/memories.svg");
+  expect(html).not.toContain("/together/little-pal.svg");
+  expect(html).not.toContain("Our Week Together");
+  expect(html).not.toContain("Locked in since");
 });
 
 it("puts Room to Talk, Check-ins and Atlas under Talk", () => {

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { BrandRings } from "@/components/brandLogo";
 import { latestPartnerMemoryNote, memoryNoteHref } from "@/features/memories/memory-note-preview";
 import type { Memories } from "@/features/memories/memory-api";
 import { maxTogetherNoteLength, type TogetherHomeNotes } from "@/features/together-notes/use-together-home-notes";
@@ -92,7 +91,9 @@ export default function TogetherLetter({ partnerName, gallery, now, notes, busy,
       <h2>{firstNote?.recent ? "You’re both locked in" : "Start with a little note"}</h2>
       <p>Leave {partnerName} something to find the next time they open LockedIn.</p>
     </> : note ? <>
-      <span className={styles.letterSeal} aria-hidden="true"><BrandRings monochrome /></span>
+      <span className={styles.letterSeal} aria-hidden="true"><svg viewBox="0 0 32 30" fill="currentColor">
+        <path d="M16 28C11 23 1 17 1 9 1 0 12-2 16 6 21-2 31 0 31 9 31 17 21 23 16 28Z"/>
+      </svg></span>
       <p className={styles.letterLabel}>{label}{age ? <> · <time dateTime={note.updatedAt ?? undefined}>{age}</time></> : null}</p>
       <blockquote className={styles.letterQuote} data-full={!memory || undefined}>“{note.text}”</blockquote>
     </> : notes.data ? <>

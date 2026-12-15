@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-export async function verifyAlmost({ prisma, base, a, b, pageFor }) {
+export async function verifyAlmost({ prisma, base, a, b, pageFor, artifacts }) {
   const first = await pageFor(a), second = await pageFor(b);
   const invite = await prisma.relationshipInvite.create({ data: {
     inviterId: a.id, inviteeId: b.id, inviteeEmail: b.id + "@example.test", expiresAt: new Date(Date.now() + 60000),
@@ -53,6 +55,42 @@ export async function verifyAlmost({ prisma, base, a, b, pageFor }) {
   const confirmation = await post(second, b, endpoint + "/lock-in", { action: "confirm", requestId: value.requestId });
   assert.equal(confirmation.status(), 200);
   assert.equal(await prisma.almostChoice.count({ where: { conversationId } }), 0);
+  const sharedAt = new Date(Date.now() - 7 * 86400000).toISOString();
+  await first.route("**/home-notes", route => route.fulfill({ json: {
+    yours: null, partner: { text: "See you at our usual spot.", updatedAt: sharedAt },
+  } }));
+  await first.route("**/our-week", route => route.fulfill({ json: {
+    startsOn: sharedAt.slice(0, 10), endsOn: sharedAt.slice(0, 10), plans: [], topic: null,
+    memories: [{ id: "photo", title: "Coffee for two", sharedAt, envelopeTitle: null }],
+  } }));
+  await first.route("**/thumbnail", route => route.fulfill({
+    path: fileURLToPath(new URL("../../apps/web/public/together/two-coffees.webp", import.meta.url)),
+    contentType: "image/webp",
+  }));
+  await first.goto(base + "/journey");
+  const home = first.getByRole("navigation", { name: "Together sections" });
+  await home.waitFor();
+  await first.getByText(/See you at our usual spot/).waitFor();
+  const print = first.getByRole("link", { name: /Coffee for two/ });
+  await print.scrollIntoViewIfNeeded();
+  await print.locator("img").waitFor();
+  await first.evaluate(() => document.fonts.ready);
+  for (const width of [320, 393, 768, 1280]) {
+    await first.setViewportSize({ width, height: 900 });
+    await first.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    assert(await home.evaluate(el => {
+      const pictures = [...el.querySelectorAll("img")];
+      return pictures.length === 4 && pictures.every(img => img.naturalWidth > 0)
+        && document.documentElement.scrollWidth <= innerWidth + 1;
+    }), "Illustrated shortcuts fit at " + width);
+    assert((await print.boundingBox()).width < 215, "Preview stays thumbnail sized");
+    await first.screenshot({ path: path.join(artifacts, `together-home-${width}.png`) });
+    await print.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await first.screenshot({ path: path.join(artifacts, `together-week-${width}.png`) });
+  }
+  await first.getByRole("link", { name: "Manage Together" }).click();
+  await first.getByRole("heading", { name: "Manage Together", exact: true }).waitFor();
+  console.log("PASS Together home layout, settings and bounded photo preview");
   await first.goto(base + "/journey?view=little-pal");
   const settings = button(first, "Settings");
   for (const width of [320, 393]) {

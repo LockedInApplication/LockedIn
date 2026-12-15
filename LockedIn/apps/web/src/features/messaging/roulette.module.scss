@@ -1,0 +1,63 @@
+.game {
+  margin-block: .85rem;
+  border: 1px solid #e3cdbd;
+  border-radius: 1.2rem;
+  background: #fffaf4;
+  color: #392445;
+  scroll-margin-top: .7rem;
+  overflow-wrap: anywhere;
+  summary {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    padding: .9rem;
+    border-radius: inherit;
+    background: linear-gradient(110deg, #ffe3cc, #f3e4f8);
+    cursor: pointer;
+    font-size: .86rem;
+    &::-webkit-details-marker { display: none; }
+    &::after { content: "+"; margin-left: auto; font-size: 1.45rem; }
+    strong { display: block; font: 600 1.35rem/1.2 var(--font-serif); }
+    svg { flex: none; }
+  }
+  &[open] summary::after { content: "−"; }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] svg { animation: spin .75s ease-out; }
+  }
+  .body, form { display: grid; gap: .9rem; min-width: 0; }
+  .body { padding: 1rem; }
+  p { margin: 0; font-size: .93rem; line-height: 1.5; }
+  fieldset { padding: 0; margin: 0; border: none; min-width: 0; }
+  legend { font-weight: 650; margin-bottom: .3rem; }
+  label { position: relative; display: inline-block; margin: .18rem .3rem .18rem 0; cursor: pointer; }
+  input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  label span, button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding: .5rem .75rem;
+    border: 1px solid #c7afc6;
+    background: #fff;
+    border-radius: 2rem;
+    color: #492a52;
+    font-size: .88rem;
+    cursor: pointer;
+  }
+  input:focus-visible + span { outline: 3px solid #935d8a; outline-offset: 2px; }
+  input:checked + span, button.primary { background: #492a52; color: white; border-color: #492a52; }
+  button:disabled { opacity: .65; }
+  article {
+    padding: 1rem;
+    display: grid;
+    gap: .5rem;
+    border-radius: 1rem;
+    background: #f3eafb;
+    &:nth-of-type(2) { background: #fbe6d9; }
+    &:nth-of-type(3), &.winner { background: #deefeb; }
+    h4 { font: 600 1.36rem/1.15 var(--font-serif); margin: 0; }
+    small { font-weight: 600; }
+  }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -792,6 +792,7 @@ enum ChatAccessMode {
 }
 
 model ChatConversation {
+  roulette DateRoulette?
   id                    String @id @default(uuid())
   userLowId             String
   userHighId            String
@@ -1335,4 +1336,11 @@ model AlmostChoice {
 
   @@id([conversationId, userId, topic])
   @@index([userId])
+}
+
+model DateRoulette {
+  conversationId String @id
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  round          Int @default(0)
+  state          Json
 }

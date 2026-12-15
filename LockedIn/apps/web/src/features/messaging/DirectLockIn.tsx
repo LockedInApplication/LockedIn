@@ -1,5 +1,6 @@
 "use client";
 
+import StoryPanel from "@/components/StoryPanel";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -41,9 +42,9 @@ export default function DirectLockIn({ userId, conversationId, state, inTogether
   }
 
   if (!view || (inTogether && view.state === "locked")) return null;
-  if (view.state === "locked") return <div className={styles.entry}>
+  if (view.state === "locked") return <StoryPanel scene="lock-in"><div className={styles.celebration}>
     <p role="status">You both chose to lock in.</p><Link href="/journey">Open Together</Link>
-  </div>;
+  </div></StoryPanel>;
 
   return <section className={styles.entry} aria-label="Lock In together">
     {view.state === "available" ? (

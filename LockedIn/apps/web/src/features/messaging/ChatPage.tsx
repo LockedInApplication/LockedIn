@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import AlmostQuestion from "./AlmostQuestion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/utils/authCLient";
@@ -90,6 +91,7 @@ export function ConversationContent({ userId,metadata,onAccessEnded,backAction,i
         backAction={backAction} initialDraft={initialDraft} showTogetherPrompt={metadata.inTogether ?? (metadata.lockIn?.state === "locked" || fromTogether)}
         onViewProfile={metadata.profileConnectionId ? () => setProfileOpen(true) : undefined}
         openingContext={metadata.opening ? <details><summary>How you started talking</summary><p>{metadata.opening.questionText}</p><blockquote>{metadata.opening.hello}</blockquote></details> : undefined}/>
+      {metadata.almostEnabled && !metadata.inTogether ? <AlmostQuestion userId={userId} conversationId={metadata.id}/> : null}
       {metadata.lockIn ? <DirectLockIn userId={userId} conversationId={metadata.id} state={metadata.lockIn} onRefresh={onRefresh ?? (() => {})}/> : null}
       <details id={chatSafetyAnchor} className={styles.chatSafety} open={openSafety || undefined}>
         <summary ref={safetyHeading}>Safety &amp; contact controls</summary>

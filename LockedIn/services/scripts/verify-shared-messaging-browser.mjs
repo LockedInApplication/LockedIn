@@ -26,6 +26,8 @@ console.log(`Shared chat browser artifacts: ${artifacts}`);
 let prisma, api, build, preview, browser;
 let mailServer;
 const outbox = [];
+const almostScenario = process.env.LOCKEDIN_BROWSER_SCENARIO === "almost";
+if (almostScenario) process.env.ALMOST_QUESTION_ENABLED = "true";
 const exitScenario = process.env.LOCKEDIN_BROWSER_SCENARIO === "together-exit";
 const photoCleanupScenario = process.env.LOCKEDIN_BROWSER_SCENARIO === "photo-cleanup";
 let venueProviderOffline = false;
@@ -84,7 +86,11 @@ try {
   browser=await chromium.launch({channel:process.env.LOCKEDIN_BROWSER_CHANNEL || "chrome",headless:true});
   const errors=[], contexts=new Map();
   async function pageFor(u) { const context=await browser.newContext({viewport:{width:393,height:852},reducedMotion:"reduce"});await context.addCookies([u.cookie]);const page=await context.newPage();page.setDefaultTimeout(20000);page.on("pageerror",error=>errors.push(error.message));contexts.set(u.id,context);return page; }
-  if (exitScenario) {
+  if (almostScenario) {
+    const { verifyAlmost } = await import("./verify-almost-browser.mjs");
+    await verifyAlmost({ prisma, base, a, b, pageFor });
+    assert.deepEqual(errors, [], "No browser runtime errors");
+  } else if (exitScenario) {
     await verifyTogetherExit({ browser, prisma, base, outbox, alex: a, alexPage: await pageFor(a), sampleArea, sampleVenue, artifacts });
     assert.deepEqual(errors, [], "No browser runtime errors");
   } else if (photoCleanupScenario) {

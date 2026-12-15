@@ -16,6 +16,7 @@ import { datePlansEnabled } from "../date-plans/date-plan-config.js";
 import { acknowledgeChat, listUnreadChats } from "./messaging-unread.service.js";
 import { listUnreadDates } from "../date-plans/date-plan-read.service.js";
 import { chooseDirectLockIn, directLockInView } from "./messaging-lock-in.service.js";
+import { almostInput, almostQuestions } from "./almost-question.js";
 import { chatMute } from "./messaging-mute.service.js";
 
 const reportInput = z.strictObject({ messageId: z.string().uuid(), reason: z.enum(["HARASSMENT","IMPERSONATION","SPAM","OTHER"]), detail: z.string().max(1000).optional(), requestId: z.string().uuid(), blockAlso: z.boolean().optional() });
@@ -30,6 +31,25 @@ export function respondMessaging<T>(reply: FastifyReply, ownerId: string, result
 }
 export async function registerMessagingRoutes(server: FastifyInstance) {
   const base = "/api/messaging/conversations/:id";
+  server.route({
+    method: ["GET", "PUT"], url: `${base}/almost`, bodyLimit: 1024,
+    async handler(request, reply) {
+      reply.header("Cache-Control", "private, no-store");
+      const writing = request.method === "PUT";
+      const owner = writing
+        ? (await requireAccountMutationIdentity(request, reply, "x-messaging-owner"))?.userId
+        : (await requireUser(request, reply))?.id;
+      if (!owner) return;
+      if (!sharedMessagingEnabled() || process.env.ALMOST_QUESTION_ENABLED !== "true")
+        return sendError(reply, 404, chatMissing.error);
+      const params = chatParams.safeParse(request.params);
+      const change = writing ? almostInput.safeParse(request.body) : undefined;
+      if (!params.success || change?.success === false || !emptyChatInput.safeParse(request.query).success)
+        return sendError(reply, 400, "Invalid question request.");
+      const result = await prisma.$transaction(tx => almostQuestions(tx, params.data.id, owner, change?.data));
+      return respondMessaging(reply, owner, result);
+    },
+  });
   server.get(`${base}/mute`, async (request, reply) => {
     reply.header("Cache-Control", "private, no-store");
     const user = await requireUser(request, reply); if (!user) return;
@@ -104,6 +124,7 @@ export async function registerMessagingRoutes(server: FastifyInstance) {
       const publicPartner = profile ? publicDiscoveryProfile(profile.id, profile.publishedSnapshot) : null;
       return { ok: true as const, value: {
         id: c.id, canChat, unavailableReason: canChat ? null : own.emailVerified ? "UNAVAILABLE" : "VERIFY_EMAIL",
+        ...(canChat && !c.relationshipId && process.env.ALMOST_QUESTION_ENABLED === "true" ? { almostEnabled: true } : {}),
         inTogether: canChat && !!c.relationshipId,
         ...(canChat && dateSpotsAvailable() ? { dateSpotsConversationId: c.id } : {}),
         ...(canChat && datePlansEnabled() ? { datePlansConversationId: c.id } : {}),

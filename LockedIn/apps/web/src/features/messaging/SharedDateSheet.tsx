@@ -1,5 +1,6 @@
 "use client";
 
+import StoryPanel from "@/components/StoryPanel";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import DatePlanCard from "./DatePlanCard";
 import DatePlanForm, { DatePlanDialog } from "./DatePlanForm";
@@ -83,7 +84,7 @@ function DateInviteComposer({ userId, conversationId, spotsId, busy, act, showPl
   </>;
   return <>
     <div hidden={!!selected || !!preview}>
-      <p className={styles.muted}>Choose a place, then send your invite with a day and time.</p>
+      <StoryPanel scene="date"><p>Choose a place, then send your invite with a day and time.</p></StoryPanel>
       {spotsId ? <DateSpots userId={userId} conversationId={spotsId} open shared={null} clearShared={noAction}
         onSelectSpot={spot => choose({ name: spot.name, ticket: spot.ticket })}/> : null}
       {venues?.items.length ? <div className={styles.sheetSaved}>

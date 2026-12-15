@@ -1,5 +1,6 @@
 "use client";
 
+import StoryPanel from "@/components/StoryPanel";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -131,7 +132,7 @@ export function TogetherHomeHeading({ user, userId, partner, locked, lockedAt, n
   }, [userId, locked, lockedAt]);
 
   const days = daysTogether(lockedAt, now);
-  return <section className={styles.paired} aria-labelledby="together-pair">
+  const heading = <section className={styles.paired} aria-labelledby="together-pair">
     <div className={styles.pairAvatars} ref={pair} aria-hidden="true">
       <ProfileAvatar name={user.name} preset={user.avatarPreset} />
       <ProfileAvatar name={partner.name} preset={partner.avatarPreset} />
@@ -144,6 +145,7 @@ export function TogetherHomeHeading({ user, userId, partner, locked, lockedAt, n
         : <>Locked in since <time dateTime={lockedAt}>{lockDate.format(new Date(lockedAt))}</time>{" · "}<strong>{days} {days === 1 ? "day" : "days"}</strong></>}</p> : null}
     </div>
   </section>;
+  return locked && days === 0 ? <StoryPanel scene="lock-in">{heading}</StoryPanel> : heading;
 }
 
 export function ManageTogetherLink({ onNavigate }: { onNavigate: (href: string) => void }) {
